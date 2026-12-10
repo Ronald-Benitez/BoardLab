@@ -1,0 +1,8 @@
+node_modules/
+exports/
+shots/
+coverage/
+*.log
+*.bak
+.DS_Store
+workspace/**/.cache/

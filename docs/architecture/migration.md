@@ -1,0 +1,116 @@
+# Migración desde Penpot
+
+**Cuándo leer:** al convertir el snapshot `.penpot` de PocketTool, evaluar
+fidelidad o decidir si se reconstruye un bloque.
+**Resumen:** el `.penpot` es un ZIP con JSON por objeto. La migración es un
+spike por bloque: mapear tipos, comparar PNG y decidir. Si la fidelidad no
+alcanza, se reconstruye con el agente.
+**Secciones:** Artefacto · Estructura · Mapeo · Spike · Fidelidad · Assets ·
+Flows · Fallback · Checklist.
+
+## Artefacto
+
+- Ruta: `PocketTool/docs/design/penpot/pockettool.penpot` (~38 MB).
+- Formato: ZIP con `manifest.json`, `files/<file>.json` y una carpeta de páginas
+  con un JSON por objeto.
+- Contiene páginas `Bright`, `Dark`, `Propuestas` y `Play Store`.
+- El snapshot se conserva; no se borra al migrar.
+
+## Estructura
+
+1. Leer `manifest.json` para versión y archivo.
+2. Leer `files/<file>.json` para páginas y metadatos.
+3. Por cada página, recorrer sus objetos y reconstruir el árbol por `parent` e
+   `id`.
+4. Extraer assets referenciados a `assets/`.
+5. Convertir interacciones y flows.
+
+No se debe asumir que el orden de los archivos del ZIP es el orden del árbol.
+
+## Mapeo
+
+| Penpot | BoardLab |
+| --- | --- |
+| `frame` / `board` | `frame` |
+| `rect` | `rect` |
+| `text` | `text` |
+| `image` | `image` |
+| `path` / vector | `image` o reconstrucción manual |
+| `group` | `frame` sin fondo |
+| `fills` | `style.fill` / token |
+| `strokes` | `style.stroke` |
+| `border-radius` | `style.radius` |
+| `font-family` / `font-size` | `style.font` |
+| `interactions` | `interactions` del tablero |
+| `flows` | `start` + navegación |
+
+- Los colores se mapean al token más cercano; si no existe, se crea un token y
+  se documenta.
+- Los radios y espacios se normalizan a la escala.
+- Las fuentes se limitan a Roboto y Material Symbols.
+- Los vectores complejos se rasterizan o se reconstruyen; no se inventa un
+  editor vectorial.
+
+## Spike
+
+1. Elegir un bloque representativo (por ejemplo `13 · Registros`).
+2. Convertir Bright y Dark.
+3. Exportar HTML y PNG.
+4. Comparar contra la captura de la app.
+5. Medir diferencias de layout, texto, color y componentes.
+6. Decidir: convertir todo, convertir con retoques o reconstruir.
+
+El spike es obligatorio antes de prometer una migración completa.
+
+## Fidelidad
+
+Criterios:
+
+- estructura y jerarquía correctas;
+- posiciones y tamaños dentro de ±2 px en la mayoría de nodos;
+- textos y truncamientos correctos;
+- tokens de color equivalentes;
+- componentes reconocibles;
+- interacciones sin destinos nulos.
+
+Si un bloque queda por debajo del umbral, se marca para reconstrucción. No se
+acepta una migración “casi” que obligue a retocar cada nodo.
+
+## Assets
+
+- Las imágenes se extraen del ZIP y se guardan en `workspace/assets/`.
+- Se deduplican por hash.
+- Se referencian por ruta relativa.
+- Los iconos de Material Symbols no se extraen como imágenes; se convierten a
+  `icon` con el nombre.
+- Los assets del snapshot se conservan aunque el tablero se reconstruya.
+
+## Flows
+
+- Penpot puede tener flows automáticos. Se conserva solo el flujo de producto.
+- El inicio se configura en `workspace.json` (`start`).
+- Las interacciones heredadas o duplicadas se limpian antes de validar.
+- Un tablero sin destino se marca como deuda, no como enlace válido.
+
+## Fallback
+
+Si la conversión no es fiable:
+
+- se conserva el snapshot como referencia;
+- se reconstruyen los bloques prioritarios con el agente;
+- se migran solo los tableros que se van a mantener;
+- se documenta la deuda en `docs/phases.md` y en el plan.
+
+No se borra Penpot ni el snapshot hasta que la paridad esté validada.
+
+## Checklist
+
+- [ ] `manifest.json` leído y versión compatible.
+- [ ] Árbol reconstruido por padre/hijo, no por orden de archivos.
+- [ ] Assets extraídos y deduplicados.
+- [ ] Tokens mapeados o creados.
+- [ ] Interacciones sin destinos nulos.
+- [ ] Bright y Dark convertidos.
+- [ ] PNG comparado con captura.
+- [ ] Bloque aprobado o marcado para reconstrucción.
+- [ ] Snapshot conservado.

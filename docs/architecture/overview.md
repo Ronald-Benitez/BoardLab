@@ -1,0 +1,116 @@
+# Arquitectura general
+
+**Cuándo leer:** al añadir una capacidad, cambiar el modelo de datos, revisar
+límites o explicar cómo se relacionan editor, renderer, API y export.
+**Resumen:** BoardLab es un servidor local en Node con un editor vanilla. El
+workspace vive en JSON; el renderer lo convierte en DOM; el export produce HTML
+estático. El agente es el usuario principal y la persona ajusta a mano.
+**Secciones:** Propósito · Principios · Componentes · Flujo · Estructura ·
+Límites · Decisiones.
+
+## Propósito
+
+Reemplazar el espejo de Penpot de PocketTool con un formato que un agente pueda
+leer, escribir y validar sin una sesión de navegador, y con una UI ligera para
+que una persona pueda ajustar lo que haga falta.
+
+## Principios
+
+1. **Agent-first:** la API y los archivos son la interfaz principal. La UI es
+   una capa de ajuste, no la única vía.
+2. **JSON fuente de verdad:** divulgable, diffable, validable y migrable.
+3. **HTML como salida:** el export es HTML/CSS/JS puro y navegable.
+4. **Vanilla:** sin framework ni bundler; menos RAM, menos magia y más control.
+5. **Un tablero a la vez:** el editor no carga el workspace completo en el DOM.
+6. **Componentes con contrato:** tokens y props; no se duplican estilos.
+7. **Código de la app manda:** el editor refleja; no inventa reglas de producto.
+
+## Componentes
+
+| Componente | Responsabilidad |
+| --- | --- |
+| Servidor local | Sirve el editor, la API y el workspace |
+| Validador | Comprueba esquema, IDs, tokens, componentes e interacciones |
+| Renderer | Convierte un tablero JSON en DOM con CSS variables |
+| Editor | Canvas, capas, inspector, transformaciones y undo/redo |
+| Runtime | Preview, navegación y overlays |
+| Exportador | HTML/CSS/JS estático + PNG |
+| CLI | `serve`, `validate`, `export`, `inventory`, `screenshot` |
+| Importador Penpot | Convierte el snapshot `.penpot` al esquema nuevo |
+| Paridad | Capturas del prototipo y de la app + diff |
+
+## Flujo
+
+```
+Agente / persona
+      │  API / canvas
+      ▼
+workspace/*.json  ◀── validación ──┐
+      │                            │
+      ▼                            │
+   renderer ──▶ DOM del tablero ───┘
+      │
+      ├─ preview navegable
+      └─ export HTML/CSS/JS + PNG
+```
+
+## Estructura prevista
+
+```
+boardlab/
+├─ bin/boardlab.js
+├─ src/
+│  ├─ server.js
+│  ├─ workspace.js
+│  ├─ schema.js
+│  ├─ renderer.js
+│  ├─ runtime.js
+│  ├─ export.js
+│  └─ penpot-import.js
+├─ editor/
+│  ├─ index.html
+│  ├─ app.js
+│  ├─ canvas.js
+│  ├─ inspector.js
+│  └─ styles.css
+├─ workspace/          # datos de ejemplo / PocketTool
+└─ test/
+```
+
+La estructura es una previsión; la Fase 1 puede ajustarla si el código demuestra
+una división más simple. Los cambios se reflejan aquí.
+
+## Límites
+
+**Dentro del alcance:**
+
+- tableros de tamaño móvil, páginas claro/oscuro, tokens y componentes;
+- edición directa (mover, redimensionar, texto), capas e inspector;
+- interacciones de navegación y overlays;
+- preview y export HTML;
+- API/CLI para agentes;
+- importación de Penpot y paridad visual.
+
+**Fuera del alcance:**
+
+- edición vectorial (pen, booleanos, máscaras);
+- auto-layout, constraints y responsive avanzado;
+- animaciones y transiciones de prototipo;
+- colaboración en tiempo real y comentarios;
+- generación de código React Native;
+- publicación en la nube.
+
+## Decisiones
+
+- **JSON, no HTML como fuente.** HTML es difícil de manipular, comparar y
+  validar para un agente; el JSON es el punto medio.
+- **Servidor local, no Electron.** Un navegador y Node bastan; menos RAM y menos
+  empaquetado.
+- **Sin framework.** El DOM del editor es manejable a mano y el equipo conoce el
+  estándar.
+- **Un tablero visible.** Los 324 tableros de PocketTool no deben existir a la
+  vez en memoria.
+- **Export estático.** El prototipo se puede abrir sin el servidor y comparar con
+  capturas.
+- **Penpot como archivo.** El snapshot se conserva; la migración se valida por
+  bloques.

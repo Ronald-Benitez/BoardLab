@@ -1,0 +1,12 @@
+{
+  "name": "boardlab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Editor de diseño web agent-first con HTML, CSS y JavaScript puro.",
+  "scripts": {
+    "docs:audit": "node scripts/docs-audit.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
