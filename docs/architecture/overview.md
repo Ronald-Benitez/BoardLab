@@ -10,9 +10,9 @@ Límites · Decisiones.
 
 ## Propósito
 
-Reemplazar el espejo de Penpot de PocketTool con un formato que un agente pueda
+Reemplazar el espejo de Penpot de un proyecto con un formato que un agente pueda
 leer, escribir y validar sin una sesión de navegador, y con una UI ligera para
-que una persona pueda ajustar lo que haga falta.
+que una persona pueda ajustar lo que haga falta. PocketTool es el primer caso.
 
 ## Principios
 
@@ -73,7 +73,7 @@ boardlab/
 │  ├─ canvas.js
 │  ├─ inspector.js
 │  └─ styles.css
-├─ workspace/          # datos de ejemplo / PocketTool
+├─ workspace/          # datos de ejemplo del proyecto activo
 └─ test/
 ```
 
@@ -108,7 +108,7 @@ una división más simple. Los cambios se reflejan aquí.
   empaquetado.
 - **Sin framework.** El DOM del editor es manejable a mano y el equipo conoce el
   estándar.
-- **Un tablero visible.** Los 324 tableros de PocketTool no deben existir a la
+- **Un tablero visible.** Los tableros de un proyecto grande no deben existir a la
   vez en memoria.
 - **Export estático.** El prototipo se puede abrir sin el servidor y comparar con
   capturas.

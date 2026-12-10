@@ -4,7 +4,7 @@
 histórico de BoardLab.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 0 · Resumen histórico ·
+**Secciones:** Estado · Fase activa · Resultados Fase 0/0.1 · Resumen histórico ·
 Decisiones.
 
 **Última actualización:** 2026-12-09
@@ -14,6 +14,7 @@ Decisiones.
 | Fase | Estado | Fecha |
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
+| Fase 0.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
 | Fase 1 — Núcleo: esquema, renderer y edición | ⏳ Planificada | — |
 | Fase 2 — Componentes, tokens e interacciones | ⏳ Planificada | — |
 | Fase 3 — API/CLI para agentes y workspace real | ⏳ Planificada | — |
@@ -34,6 +35,16 @@ No hay fase activa. La siguiente es la Fase 1 — Núcleo; su plan vive en
   cabeceras, índices, enlaces y anclas.
 - Decisiones cerradas: JSON como fuente de verdad, HTML/CSS/JS puro, render de
   un tablero a la vez, componentes con props y export estático.
+
+## Resultado Fase 0.1
+
+- El workspace declara nombre, páginas y tokens del proyecto; no hay páginas
+  reservadas ni PocketTool hardcodeado.
+- Reglas generalizadas: “el proyecto de origen manda”, kit del proyecto y
+  paridad contra la app del workspace.
+- PocketTool queda como primer caso de migración y paridad, no como requisito.
+- Documentación alineada en README, AGENTS, esquema, componentes, migración y
+  paridad.
 
 ## Resumen histórico
 

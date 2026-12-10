@@ -8,11 +8,13 @@ interacciones, y exporta un prototipo HTML navegable.
 Nació para sustituir el espejo de Penpot de PocketTool: Penpot pesa, tarda en
 diseñar y su MCP depende de un plugin y una sesión de navegador. BoardLab apunta
 a lo que de verdad se usa: un agente crea y mantiene los tableros, y una persona
-puede ajustarlos en un canvas ligero.
+puede ajustarlos en un canvas ligero. Es agnóstico: cada workspace declara su
+proyecto, sus páginas y sus tokens, sin asumir PocketTool.
 
 ## Estado
 
 **Fase 0 — Base documental:** finalizada el 2026-12-09.
+**Fase 0.1 — Agnosticismo multi-proyecto:** finalizada el 2026-12-09.
 **Fase 1 — Núcleo del editor:** planificada.
 **Fase activa:** no hay.
 
@@ -21,7 +23,9 @@ El estado, la fase activa y el histórico viven en
 
 ## Qué hace
 
-- **Workspace:** páginas `Bright`/`Dark`, tableros, tokens y componentes.
+- **Multi-proyecto:** un workspace por app o producto; páginas, tokens y mapa de
+  paridad son datos, no constantes del editor.
+- **Workspace:** páginas temáticas, tableros, tokens y componentes.
 - **Editor visual:** seleccionar, mover, redimensionar, editar texto, capas,
   inspector, snaps, undo/redo y autosave.
 - **Componentes:** plantillas con props; instancias con overrides explícitos.
@@ -29,8 +33,9 @@ El estado, la fase activa y el histórico viven en
 - **Preview:** recorrer el flujo como un prototipo navegable.
 - **Export:** HTML/CSS/JS estático por tablero y PNG para revisión.
 - **Agente:** API HTTP, CLI y, más adelante, MCP para crear y editar tableros.
-- **Migración:** importar el snapshot `.penpot` de PocketTool y comparar.
-- **Paridad:** capturas del prototipo contra capturas de la app.
+- **Migración:** importar un snapshot `.penpot` de cualquier proyecto y
+  comparar; PocketTool es el primer caso.
+- **Paridad:** capturas del prototipo contra capturas de la app del proyecto.
 
 ## Formato
 
@@ -40,7 +45,7 @@ Un tablero es un documento JSON; el HTML es una consecuencia:
 {
   "schema": 1,
   "id": "13 · Registros",
-  "page": "bright",
+  "page": "light",
   "size": { "w": 390, "h": 844 },
   "root": {
     "type": "frame",
@@ -105,9 +110,10 @@ node --test
 El smoke test y los criterios reales se definen en la
 [Fase 1](docs/plans/fase-01-nucleo-editor.md).
 
-## Relación con PocketTool
+## Relación con los proyectos
 
-BoardLab es un proyecto independiente. PocketTool lo usa como herramienta de
-diseño y paridad. El código de PocketTool sigue siendo la fuente de verdad; el
-editor no inventa campos ni reglas. La migración del snapshot `.penpot` se hace
-una vez y se valida por bloques.
+BoardLab es un proyecto independiente y agnóstico. Cualquier app o producto
+puede mantener su workspace; PocketTool es el primer consumidor, no un requisito.
+El proyecto de origen manda: el editor refleja su código y sus capturas, no
+inventa campos ni reglas. La migración de un snapshot `.penpot` se hace una vez
+por proyecto y se valida por bloques.

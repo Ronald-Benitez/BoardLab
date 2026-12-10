@@ -50,7 +50,7 @@ Assets · Accesibilidad · Validación.
 
 ## Navegación
 
-- Cada tablero tiene una URL estable: `#/bright/13-registros`.
+- Cada tablero tiene una URL estable: `#/light/13-registros`.
 - Los IDs con caracteres especiales se codifican.
 - Un enlace directo abre el tablero si existe; si no, muestra error.
 - El botón atrás del navegador vuelve al tablero anterior.

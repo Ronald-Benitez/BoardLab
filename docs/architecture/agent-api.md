@@ -58,7 +58,7 @@ boardlab serve [--port 8788] [--workspace ./workspace]
 boardlab validate
 boardlab list
 boardlab show <id>
-boardlab create <id> --page bright --size 390x844
+boardlab create <id> --page light --size 390x844
 boardlab export [--out ./export]
 boardlab screenshot <id> [--out ./shots]
 boardlab inventory

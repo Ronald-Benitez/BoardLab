@@ -1,6 +1,6 @@
 # Migración desde Penpot
 
-**Cuándo leer:** al convertir el snapshot `.penpot` de PocketTool, evaluar
+**Cuándo leer:** al convertir el snapshot `.penpot` de un proyecto, evaluar
 fidelidad o decidir si se reconstruye un bloque.
 **Resumen:** el `.penpot` es un ZIP con JSON por objeto. La migración es un
 spike por bloque: mapear tipos, comparar PNG y decidir. Si la fidelidad no
@@ -10,10 +10,13 @@ Flows · Fallback · Checklist.
 
 ## Artefacto
 
-- Ruta: `PocketTool/docs/design/penpot/pockettool.penpot` (~38 MB).
+- Entrada: el `.penpot` exportado por el proyecto que se va a migrar.
+- El primer caso de referencia es el snapshot de PocketTool
+  (`docs/design/penpot/pockettool.penpot`, ~38 MB).
 - Formato: ZIP con `manifest.json`, `files/<file>.json` y una carpeta de páginas
   con un JSON por objeto.
-- Contiene páginas `Bright`, `Dark`, `Propuestas` y `Play Store`.
+- Las páginas del snapshot (`Bright`, `Dark`, `Propuestas`, `Play Store`, etc.)
+  son datos del proyecto, no nombres reservados.
 - El snapshot se conserva; no se borra al migrar.
 
 ## Estructura
@@ -54,7 +57,7 @@ No se debe asumir que el orden de los archivos del ZIP es el orden del árbol.
 ## Spike
 
 1. Elegir un bloque representativo (por ejemplo `13 · Registros`).
-2. Convertir Bright y Dark.
+2. Convertir todas las páginas temáticas que use el proyecto.
 3. Exportar HTML y PNG.
 4. Comparar contra la captura de la app.
 5. Medir diferencias de layout, texto, color y componentes.

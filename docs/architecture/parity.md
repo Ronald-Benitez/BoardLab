@@ -12,7 +12,7 @@ Mapa · CI · Límites.
 
 ```
 BoardLab export ──▶ Playwright ──▶ PNG del tablero
-PocketTool app ──▶ adb screencap ──▶ PNG de la app
+App del proyecto ──▶ adb screencap ──▶ PNG de la app
                          │
                          ▼
                    pixelmatch + reporte
@@ -33,7 +33,8 @@ PocketTool app ──▶ adb screencap ──▶ PNG de la app
 ## Alineación
 
 - Recortar la barra de estado y la navegación del sistema si la app las incluye.
-- Igualar el viewport lógico (`390×844` en PocketTool, ajustar si cambia).
+- Igualar el viewport lógico del proyecto (PocketTool usa `390×844`; ajustar si
+  cambia).
 - Escalar la captura de la app al tamaño del tablero si la densidad difiere.
 - No deformar: mantener proporción y recortar el excedente.
 
@@ -67,13 +68,13 @@ PocketTool app ──▶ adb screencap ──▶ PNG de la app
 
 ## Mapa
 
-- Cada tablero tiene un `appId` o una ruta conocida en PocketTool.
+- Cada tablero tiene un `appId` o una ruta conocida en la app del proyecto.
 - El mapa vive en `workspace/parity.json`:
 
 ```json
 {
-  "13 · Registros": { "route": "/(records)", "theme": "bright" },
-  "13b · Historial": { "route": "/(records)/history", "theme": "bright" }
+  "13 · Registros": { "route": "/(records)", "theme": "light" },
+  "13b · Historial": { "route": "/(records)/history", "theme": "light" }
 }
 ```
 

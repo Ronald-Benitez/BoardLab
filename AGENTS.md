@@ -7,7 +7,8 @@ Contexto e instrucciones para agentes que trabajen en BoardLab.
 BoardLab es un editor de diseño web agent-first. Diseña vistas con HTML, CSS y
 JavaScript puro, guarda un JSON de escena como fuente de verdad, permite
 componentes reutilizables, drag & drop, redimensionado e interacciones, y exporta
-un prototipo HTML navegable. Sustituye el espejo de Penpot de PocketTool.
+un prototipo HTML navegable. Es agnóstico: cada workspace declara su proyecto.
+Sustituye el espejo de Penpot en cualquier proyecto; PocketTool es el primer caso.
 
 ## Estado
 
@@ -43,15 +44,19 @@ El estado vigente, la fase activa y el histórico viven en
 - **IDs estables:** no renombres IDs existentes. Usa `rev` para detectar
   escrituras obsoletas y no sobrescribas cambios ajenos.
 - **Un tablero a la vez:** solo se renderiza el tablero activo y miniaturas
-  perezosas. No cargues 324 tableros en memoria.
+  perezosas. No cargues todos los tableros de un proyecto grande en memoria.
 - **Tokens:** color, tipografía, espacio y radios salen de tokens. No hardcodees
   estilos en nodos o componentes.
 - **Componentes:** instancias con props y overrides explícitos. No dupliques
   estilos para “que se vea igual”.
 - **Interacciones:** todo destino debe existir. Un botón sin destino es deuda,
   no decoración. El preview debe navegar sin enlaces muertos.
-- **PocketTool manda:** el editor refleja la app; no inventa campos, reglas ni
-  estados. Si el diseño y el código discrepan, gana el código.
+- **Multi-proyecto:** un workspace pertenece a un proyecto y declara su nombre,
+  páginas, tokens y mapa de paridad. No hardcodees PocketTool, `bright`/`dark`
+  ni rutas de una app concreta en el editor.
+- **El proyecto de origen manda:** el editor refleja la app del workspace; no
+  inventa campos, reglas ni estados. Si el diseño y el código discrepan, gana el
+  código del proyecto.
 - **Accesibilidad:** foco, teclado, contraste y etiquetas en la UI del editor y
   en el prototipo exportado.
 - **Cambios visibles:** actualiza esquema, pruebas, documentación y plan en el

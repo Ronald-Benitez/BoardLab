@@ -27,7 +27,7 @@ mezclar el núcleo con la migración.
 - Mover, redimensionar, editar texto y borrar.
 - Undo/redo básico y autosave con `rev`.
 - Export HTML de un tablero.
-- Un tablero de ejemplo (no los 324 de PocketTool).
+- Un tablero de ejemplo (no todos los de un proyecto grande).
 
 ## Entregables
 
@@ -111,7 +111,8 @@ mezclar el núcleo con la migración.
 
 - **Empezar por la UI y no por el esquema:** el esquema y el validador van
   primero.
-- **Renderizar demasiado:** solo el tablero activo; nada de listar 324.
+- **Renderizar demasiado:** solo el tablero activo; nada de listar todos los
+  tableros del proyecto.
 - **Autosave sin conflicto:** `rev` es obligatorio desde el primer corte.
 - **Export prematuro:** un solo tablero; la navegación llega en la Fase 2.
 - **Scope creep:** componentes, Penpot y paridad no entran aquí.

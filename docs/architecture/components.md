@@ -1,20 +1,21 @@
 # Componentes y tokens
 
 **Cuándo leer:** al crear un componente, cambiar tokens, añadir props, migrar el
-kit de PocketTool o revisar por qué una instancia no se actualiza.
+kit de un proyecto o revisar por qué una instancia no se actualiza.
 **Resumen:** los tokens son la única fuente de color y tipografía; los
 componentes son plantillas de nodos con props; las instancias aplican overrides
 explícitos. El objetivo es reutilizar sin duplicar estilos.
 **Secciones:** Tokens · Plantillas · Instancias · Props · Overrides · Registro ·
-Render · Versionado · Kit de PocketTool · Reglas.
+Render · Versionado · Kit del proyecto · Reglas.
 
 ## Tokens
 
-- `tokens/bright.json` y `tokens/dark.json` definen color, tipografía, espacio y
-  radios.
+- Cada página declara su archivo de tokens (`tokens/light.json`,
+  `tokens/dark.json`, o los nombres que use el proyecto) con color, tipografía,
+  espacio y radios.
 - Cada token tiene un nombre semántico (`surface`, `text`, `primary`, `danger`).
 - Los nodos referencian el nombre, nunca el valor.
-- Un token nuevo se añade a ambos temas y se documenta.
+- Un token nuevo se añade a todas las páginas temáticas y se documenta.
 - El contraste se comprueba en claro y oscuro.
 
 Ejemplo:
@@ -121,9 +122,9 @@ Una plantilla es un árbol de nodos con props declaradas:
 - Renombrar una prop requiere migración.
 - Las plantillas se versionan en git con el workspace.
 
-## Kit de PocketTool
+## Kit del proyecto
 
-Componentes mínimos a migrar o recrear:
+Componentes mínimos que cada proyecto migra o recrea según su app:
 
 - botón primario, secundario y enlace;
 - campo de texto, select, fecha y dinero;
@@ -132,13 +133,14 @@ Componentes mínimos a migrar o recrear:
 - overlay, diálogo y confirmación;
 - gráficos básicos (como imagen o placeholder en v1).
 
-El kit no inventa campos ni estados. Si un componente de la app no existe en el
-kit, se añade con su contrato y se documenta.
+Es una guía, no un catálogo obligatorio: el kit real sale del proyecto y de su
+código. El kit no inventa campos ni estados. Si un componente de la app no
+existe en el kit, se añade con su contrato y se documenta.
 
 ## Reglas
 
 - No dupliques estilos para que una instancia “se vea igual”.
 - No hardcodees colores en nodos.
 - No cambies una plantilla para resolver un caso puntual; usa una prop.
-- Un componente nuevo se prueba en claro y oscuro.
-- Un componente del kit se actualiza cuando cambia en `src/ui` de PocketTool.
+- Un componente nuevo se prueba en todas las páginas temáticas.
+- Un componente del kit se actualiza cuando cambia en el código del proyecto.

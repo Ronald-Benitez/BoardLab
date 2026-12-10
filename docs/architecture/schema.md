@@ -13,10 +13,10 @@ Interacciones · Revisiones · Validación · Migraciones · Nombres.
 ```json
 {
   "schema": 1,
-  "name": "PocketTool",
-  "pages": ["bright", "dark"],
+  "name": "MiApp",
+  "pages": ["light", "dark"],
   "tokens": {
-    "bright": "tokens/bright.json",
+    "light": "tokens/light.json",
     "dark": "tokens/dark.json"
   },
   "components": "components/index.json",
@@ -25,14 +25,19 @@ Interacciones · Revisiones · Validación · Migraciones · Nombres.
 ```
 
 - `schema` es la versión del formato.
+- `name` identifica el proyecto o producto; es libre y no se usa como regla.
+- `pages` declara las páginas del workspace. No hay nombres reservados: un
+  proyecto puede usar `light`/`dark`, `bright`/`dark`, `brand` o una sola página.
 - Las rutas son relativas al workspace.
 - No se guardan rutas absolutas ni datos de máquina.
-- El workspace puede tener varias páginas; PocketTool usa `bright` y `dark`.
+- PocketTool usa `bright` y `dark`; es un ejemplo, no un requisito del formato.
 
 ## Páginas
 
 - Una página es un conjunto de tableros con el mismo tema.
-- `bright` y `dark` contienen los mismos tableros.
+- Cada entrada de `pages` tiene su archivo de tokens en `tokens`.
+- Si hay varias páginas temáticas, contienen los mismos tableros y cambian solo
+  los tokens.
 - El nombre de la página no se muestra en el tablero; el tema se aplica por
   tokens.
 
@@ -42,7 +47,7 @@ Interacciones · Revisiones · Validación · Migraciones · Nombres.
 {
   "schema": 1,
   "id": "13 · Registros",
-  "page": "bright",
+  "page": "light",
   "size": { "w": 390, "h": 844 },
   "root": { "id": "root", "type": "frame", "children": [] },
   "interactions": [],
@@ -174,6 +179,6 @@ ruta JSON y causa.
 
 - Tableros: `NN · Sección` (por ejemplo `13 · Registros`).
 - Tabs: `NNb · Tab`; modales: `NNc · Modal`; estados: `NNd · Estado`.
-- Páginas: `bright`, `dark`.
+- Páginas: libres; el ejemplo de PocketTool usa `bright` y `dark`.
 - IDs de nodo: cortos y estables; no se renombran al mover.
 - Componentes: `familia.variante` (por ejemplo `button.primary`).
