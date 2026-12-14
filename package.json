@@ -4,9 +4,14 @@
   "private": true,
   "description": "Editor de diseño web agent-first con HTML, CSS y JavaScript puro.",
   "scripts": {
-    "docs:audit": "node scripts/docs-audit.js"
+    "docs:audit": "node scripts/docs-audit.js",
+    "test": "node --test",
+    "dist": "node scripts/build-dist.js"
   },
   "engines": {
     "node": ">=22"
+  },
+  "bin": {
+    "boardlab": "bin/boardlab.js"
   }
 }

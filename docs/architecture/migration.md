@@ -81,7 +81,7 @@ acepta una migración “casi” que obligue a retocar cada nodo.
 
 ## Assets
 
-- Las imágenes se extraen del ZIP y se guardan en `workspace/assets/`.
+- Las imágenes se extraen del ZIP y se guardan en `design/boardlab/assets/`.
 - Se deduplican por hash.
 - Se referencian por ruta relativa.
 - Los iconos de Material Symbols no se extraen como imágenes; se convierten a

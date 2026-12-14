@@ -10,8 +10,8 @@ Render · Versionado · Kit del proyecto · Reglas.
 
 ## Tokens
 
-- Cada página declara su archivo de tokens (`tokens/light.json`,
-  `tokens/dark.json`, o los nombres que use el proyecto) con color, tipografía,
+- Cada tema declara su archivo de tokens (`themes/light.json`,
+  `themes/dark.json`, o los nombres que use el proyecto) con color, tipografía,
   espacio y radios.
 - Cada token tiene un nombre semántico (`surface`, `text`, `primary`, `danger`).
 - Los nodos referencian el nombre, nunca el valor.

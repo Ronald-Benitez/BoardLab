@@ -69,7 +69,7 @@ App del proyecto ──▶ adb screencap ──▶ PNG de la app
 ## Mapa
 
 - Cada tablero tiene un `appId` o una ruta conocida en la app del proyecto.
-- El mapa vive en `workspace/parity.json`:
+- El mapa vive en `design/boardlab/parity.json`:
 
 ```json
 {

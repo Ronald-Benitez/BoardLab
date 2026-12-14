@@ -52,8 +52,15 @@ El estado vigente, la fase activa y el histórico viven en
 - **Interacciones:** todo destino debe existir. Un botón sin destino es deuda,
   no decoración. El preview debe navegar sin enlaces muertos.
 - **Multi-proyecto:** un workspace pertenece a un proyecto y declara su nombre,
-  páginas, tokens y mapa de paridad. No hardcodees PocketTool, `bright`/`dark`
-  ni rutas de una app concreta en el editor.
+  páginas, temas, tokens y mapa de paridad. No hardcodees PocketTool,
+  `bright`/`dark` ni rutas de una app concreta en el editor.
+- **Datos en el proyecto:** el workspace y el manifiesto
+  (`.devtools/project.json`) viven en el repo del proyecto; el estado de
+  máquina va en `.devtools/local/` y fuera de Git. Nunca guardes datos reales
+  en el repo de BoardLab.
+- **Gateway y dist:** `boardlab serve` expone el gateway; `npm run dist` genera
+  `dist/boardlab/` con un `AGENTS.md` corto. Los agentes pueden abrirse en la
+  carpeta del proyecto de diseño.
 - **El proyecto de origen manda:** el editor refleja la app del workspace; no
   inventa campos, reglas ni estados. Si el diseño y el código discrepan, gana el
   código del proyecto.

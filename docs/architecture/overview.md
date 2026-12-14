@@ -45,7 +45,7 @@ que una persona pueda ajustar lo que haga falta. PocketTool es el primer caso.
 Agente / persona
       │  API / canvas
       ▼
-workspace/*.json  ◀── validación ──┐
+design/boardlab/*.json  ◀── validación ──┐
       │                            │
       ▼                            │
    renderer ──▶ DOM del tablero ───┘
@@ -61,24 +61,21 @@ boardlab/
 ├─ bin/boardlab.js
 ├─ src/
 │  ├─ server.js
+│  ├─ project.js
+│  ├─ registry.js
 │  ├─ workspace.js
 │  ├─ schema.js
-│  ├─ renderer.js
-│  ├─ runtime.js
 │  ├─ export.js
-│  └─ penpot-import.js
-├─ editor/
-│  ├─ index.html
-│  ├─ app.js
-│  ├─ canvas.js
-│  ├─ inspector.js
-│  └─ styles.css
-├─ workspace/          # datos de ejemplo del proyecto activo
+│  └─ util.js
+├─ editor/             # UI visual (fase siguiente)
 └─ test/
-```
 
-La estructura es una previsión; la Fase 1 puede ajustarla si el código demuestra
-una división más simple. Los cambios se reflejan aquí.
+Los datos de diseño no viven en el repo de BoardLab: cada proyecto conectado
+guarda su workspace en `design/boardlab/` (por defecto) y su manifiesto en
+`.devtools/project.json`. El repo solo contiene código y pruebas.
+
+La estructura es una previsión; se ajusta cuando el código demuestra una
+división más simple. Los cambios se reflejan aquí.
 
 ## Límites
 
@@ -108,6 +105,8 @@ una división más simple. Los cambios se reflejan aquí.
   empaquetado.
 - **Sin framework.** El DOM del editor es manejable a mano y el equipo conoce el
   estándar.
+- **Multi-proyecto:** un workspace por app o producto; páginas, temas y mapa de
+  paridad son datos, no constantes del editor.
 - **Un tablero visible.** Los tableros de un proyecto grande no deben existir a la
   vez en memoria.
 - **Export estático.** El prototipo se puede abrir sin el servidor y comparar con

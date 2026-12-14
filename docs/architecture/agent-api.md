@@ -19,22 +19,20 @@ Errores · Autenticación · Flujos · MCP.
 
 ## Endpoints
 
+Implementados en el gateway actual:
+
 | Método | Ruta | Uso |
 | --- | --- | --- |
-| `GET` | `/api/workspace` | Workspace, páginas y metadatos |
-| `GET` | `/api/boards` | Lista de tableros (sin árbol completo) |
-| `GET` | `/api/boards/:id` | Tablero completo |
-| `PUT` | `/api/boards/:id` | Reemplaza un tablero (con `rev`) |
-| `POST` | `/api/boards` | Crea un tablero |
-| `DELETE` | `/api/boards/:id` | Borra un tablero (con confirmación) |
-| `POST` | `/api/boards/:id/nodes` | Añade un nodo |
-| `PATCH` | `/api/boards/:id/nodes/:nodeId` | Mueve/edita un nodo |
-| `DELETE` | `/api/boards/:id/nodes/:nodeId` | Borra un nodo |
-| `PUT` | `/api/boards/:id/interactions` | Reemplaza interacciones |
-| `GET` | `/api/components` | Componentes y props |
-| `POST` | `/api/validate` | Valida un workspace o tablero |
-| `POST` | `/api/export` | Exporta HTML/PNG |
-| `GET` | `/api/screenshot/:id` | PNG de un tablero |
+| `GET` | `/api/projects` | Proyectos registrados |
+| `GET` | `/api/projects/:id` | Workspace, temas y tableros |
+| `GET` | `/api/projects/:id/themes` | Tokens por tema |
+| `GET` | `/api/projects/:id/boards` | Lista de tableros (sin árbol completo) |
+| `GET` | `/api/projects/:id/boards/:boardId` | Tablero completo |
+| `PUT` | `/api/projects/:id/boards/:boardId` | Reemplaza un tablero (con `rev`) |
+| `GET` | `/api/projects/:id/export/:boardId?theme=` | HTML con temas |
+
+Planificados para el editor: `POST/PATCH/DELETE` de nodos, componentes,
+validación puntual y captura PNG.
 
 ## Operaciones
 
@@ -54,21 +52,24 @@ inválidos.
 ## CLI
 
 ```bash
-boardlab serve [--port 8788] [--workspace ./workspace]
+boardlab project init --id mi-app --name "Mi App"
+boardlab project add /ruta/proyecto
+boardlab project list
 boardlab validate
-boardlab list
-boardlab show <id>
-boardlab create <id> --page light --size 390x844
-boardlab export [--out ./export]
-boardlab screenshot <id> [--out ./shots]
-boardlab inventory
-boardlab import-penpot <archivo.penpot>
+boardlab boards list
+boardlab boards get home
+boardlab boards set home board.json
+boardlab themes list
+boardlab export home --theme dark --out home.html
+boardlab serve [--port 8788] [--project id]
 ```
 
-- `--json` en todos los comandos de lectura.
+- `--json` en todos los comandos.
 - `serve` es el único comando de larga duración.
-- `import-penpot` es explícito; nunca migra al abrir el workspace.
-- `inventory` genera un Markdown con tableros, interacciones y conteos.
+- El proyecto se resuelve por `--project`, manifiesto cercano al cwd o único
+  registrado.
+- `import-penpot`, `inventory` y `screenshot` se incorporan en fases
+  posteriores.
 
 ## Concurrencia
 
@@ -82,19 +83,19 @@ boardlab import-penpot <archivo.penpot>
 
 ```json
 {
+  "ok": false,
   "error": {
-    "code": "SCHEMA_INVALID",
-    "message": "token desconocido",
-    "path": "root.children[2].style.fill",
-    "detail": "surfaceAlt"
+    "code": "VALIDATION_ERROR",
+    "message": "Token desconocido: surfaceAlt",
+    "detail": "board.root.children[2].style.fill"
   }
 }
 ```
 
-- Códigos estables: `SCHEMA_INVALID`, `BOARD_NOT_FOUND`, `REV_CONFLICT`,
-  `TOKEN_UNKNOWN`, `COMPONENT_UNKNOWN`, `INTERACTION_TARGET_MISSING`,
-  `EXPORT_FAILED`.
-- La CLI muestra el mismo código y la ruta.
+- Códigos estables actuales: `VALIDATION_ERROR`, `BOARD_NOT_FOUND`,
+  `THEME_NOT_FOUND`, `WORKSPACE_NOT_FOUND`, `REV_CONFLICT`,
+  `PROJECT_REQUIRED`, `PROJECT_NOT_FOUND`, `BAD_REQUEST`.
+- La CLI muestra el mismo código y el detalle.
 - No se devuelve un stack al cliente.
 
 ## Autenticación

@@ -12,42 +12,43 @@ Interacciones · Revisiones · Validación · Migraciones · Nombres.
 
 ```json
 {
-  "schema": 1,
-  "name": "MiApp",
-  "pages": ["light", "dark"],
-  "tokens": {
-    "light": "tokens/light.json",
-    "dark": "tokens/dark.json"
+  "schema": 2,
+  "themes": {
+    "light": "themes/light.json",
+    "dark": "themes/dark.json"
   },
-  "components": "components/index.json",
-  "boards": "pages"
+  "defaultTheme": "light",
+  "pages": [
+    { "id": "main", "title": "Principal", "boards": "pages/main" }
+  ],
+  "components": "components/index.json"
 }
 ```
 
-- `schema` es la versión del formato.
-- `name` identifica el proyecto o producto; es libre y no se usa como regla.
-- `pages` declara las páginas del workspace. No hay nombres reservados: un
-  proyecto puede usar `light`/`dark`, `bright`/`dark`, `brand` o una sola página.
-- Las rutas son relativas al workspace.
-- No se guardan rutas absolutas ni datos de máquina.
-- PocketTool usa `bright` y `dark`; es un ejemplo, no un requisito del formato.
+- `schema` es la versión del formato; la actual es 2.
+- `themes` declara los temas disponibles y su archivo de tokens.
+- `defaultTheme` debe existir en `themes`.
+- `pages` declara flujos o secciones (no temas). Cada página tiene su carpeta
+  de tableros; no hay nombres reservados.
+- Las rutas son relativas al workspace; no se guardan rutas absolutas.
+- PocketTool usa `bright` y `dark` como temas; es un ejemplo, no un requisito.
 
-## Páginas
+## Páginas y temas
 
-- Una página es un conjunto de tableros con el mismo tema.
-- Cada entrada de `pages` tiene su archivo de tokens en `tokens`.
-- Si hay varias páginas temáticas, contienen los mismos tableros y cambian solo
-  los tokens.
-- El nombre de la página no se muestra en el tablero; el tema se aplica por
-  tokens.
+- Una página es un conjunto de tableros de un mismo flujo o sección.
+- Un tema es un conjunto de tokens (`light`, `dark`, `brand`, etc.).
+- Un tablero existe **una sola vez**; no se duplica por tema.
+- El renderer, el preview y el export reciben el tema como parámetro y aplican
+  sus tokens como variables CSS.
+- El export incluye todos los temas y un selector si hay más de uno.
 
 ## Tablero
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "id": "13 · Registros",
-  "page": "light",
+  "page": "main",
   "size": { "w": 390, "h": 844 },
   "root": { "id": "root", "type": "frame", "children": [] },
   "interactions": [],
@@ -55,7 +56,9 @@ Interacciones · Revisiones · Validación · Migraciones · Nombres.
 }
 ```
 
+- `schema` del tablero es 2.
 - `id` es estable y legible; se usa en enlaces e interacciones.
+- `page` referencia una página de `workspace.pages`.
 - `size` es el viewport del tablero, no el tamaño de la ventana del editor.
 - `root` es un frame contenedor; sus hijos se posicionan en absoluto.
 - `rev` incrementa en cada escritura aceptada.
@@ -155,7 +158,7 @@ Acciones del MVP: `navigate`, `open-overlay`, `close-overlay`, `back`.
 
 El validador comprueba:
 
-1. `schema` conocido.
+1. `schema` 2 en workspace y tableros.
 2. IDs únicos y no vacíos.
 3. Tipos de nodo permitidos.
 4. Tokens existentes.
@@ -164,6 +167,7 @@ El validador comprueba:
 7. Sin ciclos en el árbol.
 8. Tamaño y posición numéricos.
 9. Assets referenciados existentes.
+10. `themes`, `defaultTheme` y páginas declaradas.
 
 Un workspace inválido no se renderiza ni se exporta. El error indica archivo,
 ruta JSON y causa.
@@ -179,6 +183,6 @@ ruta JSON y causa.
 
 - Tableros: `NN · Sección` (por ejemplo `13 · Registros`).
 - Tabs: `NNb · Tab`; modales: `NNc · Modal`; estados: `NNd · Estado`.
-- Páginas: libres; el ejemplo de PocketTool usa `bright` y `dark`.
+- Páginas: libres; el ejemplo de PocketTool usa temas `bright` y `dark`.
 - IDs de nodo: cortos y estables; no se renombran al mover.
 - Componentes: `familia.variante` (por ejemplo `button.primary`).

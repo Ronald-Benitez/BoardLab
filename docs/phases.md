@@ -15,7 +15,7 @@ Decisiones.
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
 | Fase 0.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
-| Fase 1 — Núcleo: esquema, renderer y edición | ⏳ Planificada | — |
+| Fase 1 — Núcleo: esquema, renderer y edición | 🚧 En curso | — |
 | Fase 2 — Componentes, tokens e interacciones | ⏳ Planificada | — |
 | Fase 3 — API/CLI para agentes y workspace real | ⏳ Planificada | — |
 | Fase 4 — Importación de Penpot y paridad | ⏳ Planificada | — |
@@ -23,8 +23,17 @@ Decisiones.
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 1 — Núcleo; su plan vive en
+Fase 1 — Núcleo; su plan vive en
 [`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md).
+
+Implementado en este corte:
+
+- Esquema v2 con temas sin duplicar tableros, validador y workspace.
+- CLI/gateway `boardlab`: proyectos, tableros, temas, export y `serve`.
+- Manifiesto compartido `.devtools/project.json` y estado local fuera de Git.
+- `npm run dist` genera `dist/boardlab/` con contrato corto para agentes.
+- Pendiente de la fase: editor visual (canvas, capas, inspector, undo/redo) y
+  renderer editable; el gateway ya permite gestionar y exportar por JSON.
 
 ## Resultado Fase 0
 

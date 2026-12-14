@@ -20,29 +20,33 @@ mezclar el núcleo con la migración.
 
 ## Alcance
 
-- Esquema v1 de workspace, tablero, nodos, estilos y `rev`.
+- Esquema v2 de workspace, tablero, nodos, estilos y `rev`.
 - Validador con errores por ruta.
+- Gateway/CLI por proyecto (`project`, `validate`, `boards`, `themes`, `export`).
 - Renderer DOM con tokens y CSS variables.
 - Shell del editor: capas, canvas, inspector y barra superior.
 - Mover, redimensionar, editar texto y borrar.
 - Undo/redo básico y autosave con `rev`.
-- Export HTML de un tablero.
-- Un tablero de ejemplo (no todos los de un proyecto grande).
+- Export HTML de un tablero con selector de temas.
+- Un tablero de ejemplo en el workspace del proyecto.
 
 ## Entregables
 
-1. `src/schema.js`, `src/workspace.js`, `src/renderer.js`.
+1. `src/schema.js`, `src/workspace.js`, `src/export.js`, `src/project.js`.
 2. `src/server.js` y `editor/` con el shell.
-3. `bin/boardlab.js` con `serve`, `validate` y `export`.
-4. `workspace/` de ejemplo con Bright/Dark y un tablero.
+3. `bin/boardlab.js` con `serve`, `project`, `validate`, `boards`, `themes`, `export`.
+4. Workspace de ejemplo en `design/boardlab/` del proyecto, no en el repo.
 5. Pruebas unitarias y de integración.
-6. README y docs actualizados con el flujo real.
+6. README y docs actualizados con el flujo real y `dist/` para agentes.
 
 ## Esquema
 
-- `workspace.json` con `schema`, `name`, `pages`, `tokens`, `boards`.
-- `pages/<page>/<slug>.board.json` con `id`, `page`, `size`, `root`,
-  `interactions`, `rev`.
+- `workspace.json` con `schema: 2`, `themes`, `defaultTheme`, `pages` y
+  `components`.
+- `pages/<page>/<slug>.board.json` con `schema: 2`, `id`, `page`, `size`,
+  `root`, `interactions`, `rev`.
+- Un tablero existe una vez; los temas son archivos de tokens aplicados al
+  render y al export.
 - Nodos `frame`, `rect` y `text` en este corte.
 - Estilos con referencias a tokens.
 - Validación de IDs, tipos, tokens, tamaños y ciclos.
