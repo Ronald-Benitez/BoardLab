@@ -115,6 +115,60 @@ const saveBoard = (projectInfo, board, expectedRev = null) => {
   return next;
 };
 
+const createBoard = (projectInfo, options = {}) => {
+  const loaded = loadWorkspace(projectInfo);
+  const pageId = options.page || loaded.workspace.pages[0]?.id;
+  const page = loaded.workspace.pages.find((entry) => entry.id === pageId);
+  if (!page) {
+    throw new BoardLabError('VALIDATION_ERROR', `No existe la página ${pageId}.`);
+  }
+  const id = options.id || `board-${Date.now()}`;
+  if (!/^[a-z0-9][a-z0-9._-]*$/i.test(id)) {
+    throw new BoardLabError('VALIDATION_ERROR', `Id de tablero inválido: ${id}`);
+  }
+  if (boardIndex(loaded).has(id)) {
+    throw new BoardLabError('VALIDATION_ERROR', `Ya existe el tablero ${id}.`);
+  }
+  const width = options.size?.w || 390;
+  const height = options.size?.h || 844;
+  const board = {
+    schema: 2,
+    id,
+    title: options.title || id,
+    page: pageId,
+    size: { w: width, h: height },
+    root: {
+      id: 'root',
+      type: 'frame',
+      x: 0,
+      y: 0,
+      w: width,
+      h: height,
+      style: { fill: 'background' },
+      children: [],
+    },
+    interactions: [],
+    rev: 1,
+  };
+  const tokenNames = flattenTokens(loaded.themes[loaded.workspace.defaultTheme]);
+  validateBoard(board, pageId, tokenNames);
+  const dir = path.resolve(projectInfo.workspace, page.boards);
+  ensureDir(dir);
+  const file = path.join(dir, `${id}.board.json`);
+  writeJsonAtomic(file, board);
+  return { board, file };
+};
+
+const deleteBoard = (projectInfo, id) => {
+  const loaded = loadWorkspace(projectInfo);
+  const entry = boardIndex(loaded).get(id);
+  if (!entry) {
+    throw new BoardLabError('BOARD_NOT_FOUND', `No existe el tablero ${id}.`);
+  }
+  fs.rmSync(entry.file, { force: true });
+  return { id };
+};
+
 const createWorkspace = (projectInfo, options = {}) => {
   const defaultTheme = options.theme || 'light';
   const themes = options.themes || [defaultTheme];
@@ -154,6 +208,8 @@ module.exports = {
   listBoards,
   getBoard,
   saveBoard,
+  createBoard,
+  deleteBoard,
   createWorkspace,
   boardIndex,
 };

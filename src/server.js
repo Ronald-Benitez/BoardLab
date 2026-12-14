@@ -140,6 +140,8 @@ const startServer = ({ projects = [], config = {}, logger = console } = {}) => {
       }
 
       if (pathname === '/' && req.method === 'GET') {
+        const editorIndex = path.join(WEB_DIR, 'index.html');
+        if (serveStatic(res, editorIndex)) return;
         const html = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BoardLab</title>
@@ -217,6 +219,12 @@ const startServer = ({ projects = [], config = {}, logger = console } = {}) => {
           return sendJson(res, 200, { ok: true, data: listed });
         }
 
+        if (rest === '/boards' && req.method === 'POST') {
+          const body = await readBody(req);
+          const created = workspaceModule.createBoard(entry, body);
+          return sendJson(res, 201, { ok: true, data: created.board });
+        }
+
         const boardMatch = rest.match(/^\/boards\/([^/]+)$/);
         if (boardMatch) {
           const boardId = boardMatch[1];
@@ -234,6 +242,10 @@ const startServer = ({ projects = [], config = {}, logger = console } = {}) => {
                   : null;
             const saved = workspaceModule.saveBoard(entry, body, expectedRev);
             return sendJson(res, 200, { ok: true, data: saved });
+          }
+          if (req.method === 'DELETE') {
+            const deleted = workspaceModule.deleteBoard(entry, boardId);
+            return sendJson(res, 200, { ok: true, data: deleted });
           }
         }
 

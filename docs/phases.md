@@ -4,10 +4,10 @@
 histórico de BoardLab.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultados Fase 0/0.1 · Resumen histórico ·
-Decisiones.
+**Secciones:** Estado · Fase activa · Resultado Fase 1 · Resultados Fase 0/0.1 ·
+Resumen histórico · Decisiones.
 
-**Última actualización:** 2026-12-09
+**Última actualización:** 2026-12-14
 
 ## Estado
 
@@ -15,7 +15,7 @@ Decisiones.
 | --- | --- | --- |
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
 | Fase 0.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
-| Fase 1 — Núcleo: esquema, renderer y edición | 🚧 En curso | — |
+| Fase 1 — Núcleo: esquema, renderer y edición | ✅ Finalizada | 2026-12-14 |
 | Fase 2 — Componentes, tokens e interacciones | ⏳ Planificada | — |
 | Fase 3 — API/CLI para agentes y workspace real | ⏳ Planificada | — |
 | Fase 4 — Importación de Penpot y paridad | ⏳ Planificada | — |
@@ -23,17 +23,24 @@ Decisiones.
 
 ## Fase activa
 
-Fase 1 — Núcleo; su plan vive en
+No hay fase activa. La siguiente es la Fase 2 — Componentes, tokens e
+interacciones. El detalle de la Fase 1 vive en
 [`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md).
 
-Implementado en este corte:
+## Resultado Fase 1
 
 - Esquema v2 con temas sin duplicar tableros, validador y workspace.
 - CLI/gateway `boardlab`: proyectos, tableros, temas, export y `serve`.
+- Editor visual vanilla: canvas con zoom, capas, inspector, mover,
+  redimensionar, edición de texto, añadir/duplicar/borrar, undo/redo,
+  autosave con `rev` y conflicto `409`, selector de temas y export.
+- Export multi-tablero con temas, navegación, overlays y validación de destinos.
 - Manifiesto compartido `.devtools/project.json` y estado local fuera de Git.
 - `npm run dist` genera `dist/boardlab/` con contrato corto para agentes.
-- Pendiente de la fase: editor visual (canvas, capas, inspector, undo/redo) y
-  renderer editable; el gateway ya permite gestionar y exportar por JSON.
+- Verificación: 3 pruebas, `docs:audit` y smoke de gateway/editor.
+- Deuda de la fase: selección rectangular y multiselección, ocultar/bloquear
+  capas, reordenar capas por arrastre, pan con espacio y guías entre hermanos
+  quedan para iteraciones posteriores; el flujo principal ya es usable.
 
 ## Resultado Fase 0
 

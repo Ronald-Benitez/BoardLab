@@ -6,7 +6,9 @@ versionado en el proyecto; un agente lo lee, lo valida y lo modifica por CLI o
 API, y el export produce un prototipo HTML navegable con temas.
 
 BoardLab es agnóstico: cada proyecto declara su nombre, páginas, temas y
-tokens. PocketTool es el primer caso de migración, no un requisito.
+tokens. PocketTool es el primer caso de migración, no un requisito. El editor
+visual tiene canvas, capas, inspector, mover, redimensionar, editar texto y
+previsualizar temas.
 
 ## Qué problemas resuelve
 
@@ -27,10 +29,10 @@ tokens. PocketTool es el primer caso de migración, no un requisito.
 
 - **Fase 0 — Base documental:** finalizada.
 - **Fase 0.1 — Agnosticismo multi-proyecto:** finalizada.
-- **Fase 1 — Núcleo:** en curso; ya existen esquema v2, validador, workspace,
-  gateway/CLI, export HTML y `dist`.
-- **Editor visual:** la UI de canvas/lienzo está planificada para la Fase 1
-  completa; hoy la gestión es por JSON, CLI y HTTP.
+- **Fase 1 — Núcleo:** finalizada; esquema v2, validador, workspace,
+  gateway/CLI, export HTML, editor visual, `dist` y pruebas.
+- **Fase 2 — Componentes, tokens e interacciones:** planificada (preview y
+  runtime de interacciones, componentes instanciables).
 
 El detalle vive en [`docs/phases.md`](docs/phases.md).
 
@@ -42,7 +44,7 @@ Proyecto conectado                          BoardLab (PC)
 │ .devtools/project.json       │  manifiesto│ CLI boardlab                │
 │ design/boardlab/             │◀──────────▶│ Gateway HTTP :8788          │
 │   workspace.json             │            │ Validador + renderer/export │
-│   themes/*.json              │            │ Editor visual (siguiente)   │
+│   themes/*.json              │            │ Editor visual + API :8788   │
 │   pages/**/*.board.json      │            └─────────────────────────────┘
 │ .devtools/local/boardlab/    │
 └──────────────────────────────┘
@@ -115,8 +117,9 @@ Un tablero (`pages/main/home.board.json`):
 - `pages` agrupa flujos o secciones; **no** son temas.
 - `themes` contiene archivos de tokens; el renderer y el export aplican uno a la
   vez con variables CSS.
-- El export genera un solo HTML con todos los temas y un selector; no duplica
-  tableros.
+- El export genera un solo HTML con todos los temas, todos los tableros y la
+  navegación de interacciones (`navigate`, `open-overlay`, `close-overlay`,
+  `back`); no duplica tableros.
 - `rev` es obligatorio al guardar; un `rev` viejo devuelve `409`.
 - Nodos del MVP: `frame`, `rect`, `text`, `image`, `icon`, `line`, `component`.
 
@@ -159,6 +162,19 @@ boardlab serve --port 8788
 `design/boardlab/workspace.json` y tokens de ejemplo para `light`/`dark` por
 defecto (o solo el tema indicado con `--theme`).
 
+### Editor visual
+
+Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
+
+- Canvas con zoom (25–200 %), pan por scroll y rejilla de 8 px.
+- Capas a la izquierda; inspector a la derecha.
+- Arrastrar para mover; ocho handles para redimensionar; flechas 1 px (`Shift` 10 px).
+- Doble click en un texto para editarlo.
+- `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
+- Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
+- Autosave con debounce de 700 ms y `rev`; conflicto `409` muestra aviso y recarga.
+- Selector de tema `light`/`dark` y botón Exportar con el tema activo.
+
 ### Proyectos
 
 ```bash
@@ -198,8 +214,10 @@ Escucha en `127.0.0.1:8788` por defecto (configurable con `--port`/`--host`).
 | `GET` | `/api/projects/:id` | Resumen del workspace |
 | `GET` | `/api/projects/:id/themes` | Tokens por tema y tema por defecto |
 | `GET` | `/api/projects/:id/boards` | Lista de tableros |
+| `POST` | `/api/projects/:id/boards` | Crea un tablero |
 | `GET` | `/api/projects/:id/boards/:boardId` | Tablero JSON |
 | `PUT` | `/api/projects/:id/boards/:boardId` | Guarda con `rev`; `409` si choca |
+| `DELETE` | `/api/projects/:id/boards/:boardId` | Borra un tablero |
 | `GET` | `/api/projects/:id/export/:boardId?theme=` | HTML con temas |
 
 Respuestas: `{ "ok": true, "data": ... }` o

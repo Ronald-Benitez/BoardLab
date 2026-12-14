@@ -4,7 +4,7 @@
 **Resumen:** construir el esquema v1, el validador, el renderer de un tablero, el
 shell del editor con mover/redimensionar/texto, el guardado con `rev` y el
 export HTML mínimo. Sin componentes avanzados ni importación todavía.
-**Estado:** ⏳ Planificada · **Fecha:** 2026-12-09
+**Estado:** ✅ Finalizada · **Fecha:** 2026-12-14
 **Leer solo si:** vas a implementar o revisar el núcleo.
 **Relacionado:** [`../phases.md`](../phases.md) · [`../README.md`](../README.md) ·
 [`../architecture/schema.md`](../architecture/schema.md).
@@ -102,14 +102,14 @@ mezclar el núcleo con la migración.
 
 ## Criterios de aceptación
 
-- [ ] `boardlab serve` abre el editor con el workspace de ejemplo.
-- [ ] Se puede seleccionar, mover, redimensionar y editar un texto.
-- [ ] Guardar y recargar conserva los cambios y la revisión.
-- [ ] Un `rev` viejo devuelve conflicto, no sobrescribe.
-- [ ] `boardlab validate` detecta un workspace inválido con ruta y causa.
-- [ ] `boardlab export` genera un HTML que se abre sin servidor.
-- [ ] Solo se renderiza el tablero activo.
-- [ ] La documentación y la auditoría están al día.
+- [x] `boardlab serve` abre el editor con el workspace de ejemplo.
+- [x] Se puede seleccionar, mover, redimensionar y editar un texto.
+- [x] Guardar y recargar conserva los cambios y la revisión.
+- [x] Un `rev` viejo devuelve conflicto, no sobrescribe.
+- [x] `boardlab validate` detecta un workspace inválido con ruta y causa.
+- [x] `boardlab export` genera un HTML que se abre sin servidor.
+- [x] Solo se renderiza el tablero activo.
+- [x] La documentación y la auditoría están al día.
 
 ## Riesgos
 

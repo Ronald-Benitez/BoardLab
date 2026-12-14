@@ -70,6 +70,40 @@ test('boardlab: guarda con rev y rechaza conflicto', () => {
   );
 });
 
+test('boardlab: export multi-tablero con interacciones y destinos validados', () => {
+  const { info } = makeProject();
+  workspace.createBoard(info, { id: 'second', title: 'Segundo', page: 'main' });
+  const home = workspace.getBoard(info, 'home').board;
+  const saved = workspace.saveBoard(
+    info,
+    {
+      ...home,
+      interactions: [{ from: 'title', trigger: 'click', action: 'navigate', to: 'second' }],
+    },
+    home.rev
+  );
+  assert.equal(saved.rev, 2);
+  const html = exportBoard(info, 'home', { theme: 'dark' });
+  assert.match(html, /data-interaction="navigate"/);
+  assert.match(html, /data-board-id="second"/);
+  assert.match(html, /id="bl-overlay"/);
+
+  const broken = workspace.getBoard(info, 'home').board;
+  workspace.saveBoard(
+    info,
+    {
+      ...broken,
+      interactions: [{ from: 'title', trigger: 'click', action: 'navigate', to: 'missing' }],
+    },
+    broken.rev
+  );
+  assert.throws(
+    () => exportBoard(info, 'home'),
+    (error) => error.code === 'VALIDATION_ERROR'
+  );
+  fs.rmSync(info.root, { recursive: true, force: true });
+});
+
 test('boardlab: gateway expone proyectos, tableros y export', async () => {
   const { info } = makeProject();
   const { server } = startServer({
@@ -92,6 +126,24 @@ test('boardlab: gateway expone proyectos, tableros y export', async () => {
     response = await fetch(`${base}/api/projects/demo/boards`);
     const listed = (await response.json()).data;
     assert.equal(listed.boards[0].id, 'home');
+
+    response = await fetch(`${base}/`);
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /id="board"/);
+
+    response = await fetch(`${base}/editor/app.js`);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /javascript/);
+
+    response = await fetch(`${base}/api/projects/demo/boards`, {
+      method: 'POST',
+      body: JSON.stringify({ id: 'nuevo', title: 'Nuevo', page: 'main' }),
+    });
+    assert.equal(response.status, 201);
+    assert.equal((await response.json()).data.id, 'nuevo');
+
+    response = await fetch(`${base}/api/projects/demo/boards/nuevo`, { method: 'DELETE' });
+    assert.equal(response.status, 200);
 
     response = await fetch(`${base}/api/projects/demo/boards/home`);
     const board = (await response.json()).data;

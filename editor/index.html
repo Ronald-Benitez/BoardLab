@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BoardLab</title>
+  <link rel="stylesheet" href="/editor/styles.css">
+</head>
+<body>
+  <div class="bl-app">
+    <header class="bl-topbar">
+      <div class="bl-brand">
+        <strong>BoardLab</strong>
+        <span id="project-label" class="bl-muted"></span>
+      </div>
+      <div class="bl-actions">
+        <select id="project-select" aria-label="Proyecto"></select>
+        <select id="board-select" aria-label="Tablero"></select>
+        <select id="theme-select" aria-label="Tema"></select>
+        <button id="new-board" class="bl-btn secondary" type="button">Nuevo tablero</button>
+        <button id="add-text" class="bl-btn secondary" type="button" title="Añadir texto (T)">+ Texto</button>
+        <button id="add-rect" class="bl-btn secondary" type="button" title="Añadir rectángulo (R)">+ Rect</button>
+        <button id="save" class="bl-btn" type="button" title="Guardar ahora (Ctrl/Cmd+S)">Guardar</button>
+        <a id="export-link" class="bl-btn secondary" href="#" target="_blank" rel="noreferrer">Exportar</a>
+        <span id="status" class="bl-status" role="status">Cargando…</span>
+      </div>
+    </header>
+
+    <main class="bl-main">
+      <aside class="bl-panel bl-layers-panel">
+        <div class="bl-panel-head">
+          <h2>Capas</h2>
+          <span id="layers-count" class="bl-muted"></span>
+        </div>
+        <div id="layers" class="bl-layers"></div>
+      </aside>
+
+      <section class="bl-canvas-col">
+        <div id="canvas-wrap" class="bl-canvas-wrap" tabindex="0" aria-label="Canvas del tablero">
+          <div id="canvas-empty" class="bl-empty" hidden>Selecciona un tablero del proyecto.</div>
+          <div id="stage" class="bl-stage" hidden>
+            <div id="board" class="bl-board"></div>
+            <div id="selection" class="bl-selection" hidden>
+              <div class="bl-handle nw" data-handle="nw"></div>
+              <div class="bl-handle n" data-handle="n"></div>
+              <div class="bl-handle ne" data-handle="ne"></div>
+              <div class="bl-handle e" data-handle="e"></div>
+              <div class="bl-handle se" data-handle="se"></div>
+              <div class="bl-handle s" data-handle="s"></div>
+              <div class="bl-handle sw" data-handle="sw"></div>
+              <div class="bl-handle w" data-handle="w"></div>
+            </div>
+          </div>
+        </div>
+        <footer class="bl-canvas-bar">
+          <button id="zoom-out" class="bl-btn small secondary" type="button" aria-label="Reducir zoom">−</button>
+          <span id="zoom-label" class="bl-muted">100%</span>
+          <button id="zoom-in" class="bl-btn small secondary" type="button" aria-label="Aumentar zoom">+</button>
+          <button id="zoom-reset" class="bl-btn small secondary" type="button">100%</button>
+          <label class="bl-check"><input id="grid-toggle" type="checkbox" checked> Rejilla 8</label>
+          <span id="coords" class="bl-muted"></span>
+        </footer>
+      </section>
+
+      <aside class="bl-panel bl-inspector-panel">
+        <div class="bl-panel-head">
+          <h2>Inspector</h2>
+          <span id="selection-id" class="bl-muted"></span>
+        </div>
+        <div id="conflict" class="bl-conflict" hidden>
+          <p>El tablero cambió en el servidor.</p>
+          <button id="conflict-reload" class="bl-btn" type="button">Recargar</button>
+        </div>
+        <div id="inspector" class="bl-inspector"></div>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="/editor/app.js"></script>
+</body>
+</html>

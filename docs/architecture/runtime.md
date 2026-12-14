@@ -66,16 +66,16 @@ Assets · Accesibilidad · Validación.
 
 ## Export
 
-- Genera una carpeta `export/` con:
-  - `index.html` (inicio);
-  - `boards/<slug>.html` por tablero;
-  - `styles.css`;
-  - `runtime.js`;
-  - `assets/`.
-- El HTML de cada tablero contiene el árbol resuelto, no el JSON.
-- `runtime.js` implementa navegación, overlays e historial.
+- Genera un único HTML autocontenido con todos los tableros, los temas como
+  variables CSS y un runtime inline; el tablero inicial se elige con el id que
+  se pasa a `export`.
+- Cada tablero se renderiza como HTML resuelto, no como JSON.
+- El runtime implementa navegación por hash, overlays, `back` y `Escape`.
+- Las interacciones se asocian a nodos con `data-interaction`/`data-to`.
 - El export funciona con `file://` o con cualquier servidor estático.
 - No depende del servidor de BoardLab ni de la API.
+- Un destino inexistente en `navigate`/`open-overlay` bloquea el export con
+  `VALIDATION_ERROR`.
 
 ## Assets
 
