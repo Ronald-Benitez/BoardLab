@@ -10,6 +10,11 @@ const state = {
   board: null,
   currentRev: 0,
   selectedId: null,
+  selectedIds: [],
+  nodeMeta: {},
+  spaceDown: false,
+  panning: null,
+  marquee: null,
   zoom: 1,
   history: [],
   historyIndex: -1,
@@ -42,6 +47,7 @@ const elements = {
   canvasEmpty: $('canvas-empty'),
   stage: $('stage'),
   board: $('board'),
+  marquee: $('marquee'),
   selection: $('selection'),
   zoomOut: $('zoom-out'),
   zoomIn: $('zoom-in'),
@@ -56,6 +62,22 @@ const elements = {
 };
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const metaStorageKey = () => `boardlab.meta.${state.projectId}.${state.board?.id || ''}`;
+const saveNodeMeta = () => {
+  try {
+    localStorage.setItem(metaStorageKey(), JSON.stringify(state.nodeMeta));
+  } catch {
+    // localStorage puede no estar disponible; el estado de edición sigue en memoria.
+  }
+};
+const nodeMeta = (id) => state.nodeMeta[id] || {};
+const updateNodeMeta = (id, patch) => {
+  state.nodeMeta = {
+    ...state.nodeMeta,
+    [id]: { ...(state.nodeMeta[id] || {}), ...patch },
+  };
+  saveNodeMeta();
+};
 const slugify = (value) =>
   String(value || 'tablero')
     .normalize('NFKD')
@@ -278,7 +300,9 @@ function createNodeElement(node) {
     }
   }
   if (Array.isArray(renderNode.children)) {
-    for (const child of renderNode.children) el.appendChild(createNodeElement(child));
+    for (const child of renderNode.children) {
+      if (isComponent || !nodeMeta(child.id).hidden) el.appendChild(createNodeElement(child));
+    }
   }
   return el;
 }
@@ -304,19 +328,21 @@ function renderBoard() {
     elements.board.style.background = `var(--color-${rootStyle.fill})`;
   }
   for (const child of state.board.root.children || []) {
+    if (nodeMeta(child.id).hidden) continue;
     elements.board.appendChild(createNodeElement(child));
   }
   renderSelection();
 }
 
 function renderSelection() {
-  if (!state.board || !state.selectedId) {
+  if (!state.board || !state.selectedId || state.selectedIds.length !== 1) {
     elements.selection.hidden = true;
-    elements.selectionId.textContent = '';
+    elements.selectionId.textContent =
+      state.selectedIds.length > 1 ? `${state.selectedIds.length} seleccionados` : '';
     return;
   }
   const info = findPath(state.selectedId);
-  if (!info) {
+  if (!info || nodeMeta(state.selectedId).hidden) {
     elements.selection.hidden = true;
     return;
   }
@@ -336,10 +362,16 @@ function renderLayers() {
   }
   const nodes = allNodes(boardRoot());
   elements.layersCount.textContent = `${nodes.length} nodo(s)`;
+  const selected = new Set(state.selectedIds);
   for (const { node, depth } of nodes) {
+    const meta = nodeMeta(node.id);
+    const row = document.createElement('div');
+    row.className = 'bl-layer-row';
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = `bl-layer${node.id === state.selectedId ? ' selected' : ''}`;
+    button.className = `bl-layer${selected.has(node.id) ? ' selected' : ''}${
+      meta.hidden ? ' hidden' : ''
+    }${meta.locked ? ' locked' : ''}`;
     button.dataset.layerId = node.id;
     button.style.paddingLeft = `${8 + depth * 16}px`;
     const label = document.createElement('span');
@@ -350,13 +382,40 @@ function renderLayers() {
     type.className = 'bl-layer-type';
     type.textContent = node.type;
     button.append(label, type);
-    button.addEventListener('click', () => {
-      state.selectedId = node.id;
+    button.addEventListener('click', (event) => {
+      if (event.shiftKey) toggleSelection(node.id);
+      else selectNode(node.id);
+    });
+    const actions = document.createElement('span');
+    actions.className = 'bl-layer-actions';
+    const eye = document.createElement('button');
+    eye.type = 'button';
+    eye.className = 'bl-icon-btn';
+    eye.textContent = meta.hidden ? '○' : '◉';
+    eye.title = meta.hidden ? 'Mostrar' : 'Ocultar';
+    eye.setAttribute('aria-label', eye.title);
+    eye.addEventListener('click', (event) => {
+      event.stopPropagation();
+      updateNodeMeta(node.id, { hidden: !meta.hidden });
+      renderBoard();
       renderLayers();
       renderSelection();
+    });
+    const lock = document.createElement('button');
+    lock.type = 'button';
+    lock.className = 'bl-icon-btn';
+    lock.textContent = meta.locked ? '🔒' : '🔓';
+    lock.title = meta.locked ? 'Desbloquear' : 'Bloquear';
+    lock.setAttribute('aria-label', lock.title);
+    lock.addEventListener('click', (event) => {
+      event.stopPropagation();
+      updateNodeMeta(node.id, { locked: !meta.locked });
+      renderLayers();
       renderInspector();
     });
-    elements.layers.appendChild(button);
+    actions.append(eye, lock);
+    row.append(button, actions);
+    elements.layers.appendChild(row);
   }
 }
 
@@ -432,6 +491,27 @@ function mutateSelected(mutator) {
 
 function renderInspector() {
   elements.inspector.innerHTML = '';
+  if (state.board && state.selectedIds.length > 1) {
+    const note = document.createElement('p');
+    note.className = 'bl-empty-note';
+    note.textContent = `${state.selectedIds.length} nodos seleccionados. Arrastra para mover el grupo.`;
+    elements.inspector.appendChild(note);
+    const actions = document.createElement('div');
+    actions.className = 'bl-inspector-actions';
+    const duplicate = document.createElement('button');
+    duplicate.type = 'button';
+    duplicate.className = 'bl-btn secondary small';
+    duplicate.textContent = 'Duplicar';
+    duplicate.addEventListener('click', duplicateSelected);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'bl-btn danger small';
+    remove.textContent = 'Borrar';
+    remove.addEventListener('click', deleteSelected);
+    actions.append(duplicate, remove);
+    elements.inspector.appendChild(actions);
+    return;
+  }
   const info = state.board && state.selectedId ? findPath(state.selectedId) : null;
   if (!info) {
     const note = document.createElement('p');
@@ -442,6 +522,44 @@ function renderInspector() {
     return;
   }
   const node = info.node;
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.value = node.name || node.id;
+  nameInput.addEventListener('change', () => {
+    mutateSelected((n) => {
+      n.name = nameInput.value;
+    });
+  });
+  elements.inspector.appendChild(field('Nombre', nameInput));
+
+  const meta = nodeMeta(node.id);
+  const metaRow = document.createElement('div');
+  metaRow.className = 'bl-grid2';
+  const hiddenLabel = document.createElement('label');
+  hiddenLabel.className = 'bl-check';
+  const hiddenInput = document.createElement('input');
+  hiddenInput.type = 'checkbox';
+  hiddenInput.checked = Boolean(meta.hidden);
+  hiddenInput.addEventListener('change', () => {
+    updateNodeMeta(node.id, { hidden: hiddenInput.checked });
+    renderBoard();
+    renderLayers();
+    renderSelection();
+  });
+  hiddenLabel.append(hiddenInput, 'Oculto');
+  const lockedLabel = document.createElement('label');
+  lockedLabel.className = 'bl-check';
+  const lockedInput = document.createElement('input');
+  lockedInput.type = 'checkbox';
+  lockedInput.checked = Boolean(meta.locked);
+  lockedInput.addEventListener('change', () => {
+    updateNodeMeta(node.id, { locked: lockedInput.checked });
+    renderLayers();
+    renderInspector();
+  });
+  lockedLabel.append(lockedInput, 'Bloqueado');
+  metaRow.append(hiddenLabel, lockedLabel);
+  elements.inspector.appendChild(metaRow);
 
   const grid = document.createElement('div');
   grid.className = 'bl-grid2';
@@ -627,7 +745,19 @@ function renderInspector() {
   remove.className = 'bl-btn danger small';
   remove.textContent = 'Borrar';
   remove.addEventListener('click', deleteSelected);
-  actions.append(duplicate, remove);
+  const up = document.createElement('button');
+  up.type = 'button';
+  up.className = 'bl-btn secondary small';
+  up.textContent = 'Subir';
+  up.disabled = info.index <= 0;
+  up.addEventListener('click', () => reorderSelected(-1));
+  const down = document.createElement('button');
+  down.type = 'button';
+  down.className = 'bl-btn secondary small';
+  down.textContent = 'Bajar';
+  down.disabled = info.index >= info.parent.children.length - 1;
+  down.addEventListener('click', () => reorderSelected(1));
+  actions.append(duplicate, remove, up, down);
   elements.inspector.appendChild(actions);
 }
 
@@ -760,11 +890,26 @@ function snap(value, event) {
   return Math.round(value / 8) * 8;
 }
 
-function selectNode(id) {
-  state.selectedId = id;
+function setSelection(ids, primary = null) {
+  state.selectedIds = [...new Set(ids.filter(Boolean))];
+  state.selectedId =
+    primary && state.selectedIds.includes(primary)
+      ? primary
+      : state.selectedIds[state.selectedIds.length - 1] || null;
   renderBoard();
   renderLayers();
   renderInspector();
+}
+
+function selectNode(id) {
+  setSelection(id ? [id] : [], id || null);
+}
+
+function toggleSelection(id) {
+  const next = new Set(state.selectedIds);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  setSelection([...next], next.has(id) ? id : state.selectedId);
 }
 
 function onPointerMove(event) {
@@ -774,16 +919,22 @@ function onPointerMove(event) {
   const dy = (event.clientY - drag.startY) / state.zoom;
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && !drag.moved) return;
   drag.moved = true;
-  const info = findPath(drag.id);
-  if (!info) return;
-  const node = info.node;
   if (drag.type === 'move') {
-    const nextX = snap(drag.orig.x + dx, event);
-    const nextY = snap(drag.orig.y + dy, event);
-    node.x = nextX;
-    node.y = nextY;
-    elements.coords.textContent = `x ${nextX} · y ${nextY}`;
+    let primary = null;
+    for (const [id, orig] of Object.entries(drag.origById)) {
+      const info = findPath(id);
+      if (!info) continue;
+      const nextX = snap(orig.x + dx, event);
+      const nextY = snap(orig.y + dy, event);
+      info.node.x = nextX;
+      info.node.y = nextY;
+      if (id === drag.id) primary = { x: nextX, y: nextY };
+    }
+    if (primary) elements.coords.textContent = `x ${primary.x} · y ${primary.y}`;
   } else {
+    const info = findPath(drag.id);
+    if (!info) return;
+    const node = info.node;
     let x = drag.orig.x;
     let y = drag.orig.y;
     let w = drag.orig.w;
@@ -820,6 +971,7 @@ function onPointerMove(event) {
     elements.coords.textContent = `${node.x}, ${node.y} · ${node.w}×${node.h}`;
   }
   renderBoard();
+  renderSelection();
   renderInspector();
 }
 
@@ -843,30 +995,143 @@ function startDrag(event, drag) {
   event.preventDefault();
 }
 
+function updateMarqueeView() {
+  const marquee = state.marquee;
+  if (!marquee) return;
+  elements.marquee.hidden = false;
+  elements.marquee.style.left = `${marquee.x}px`;
+  elements.marquee.style.top = `${marquee.y}px`;
+  elements.marquee.style.width = `${marquee.w}px`;
+  elements.marquee.style.height = `${marquee.h}px`;
+}
+
+function onMarqueeMove(event) {
+  const marquee = state.marquee;
+  if (!marquee) return;
+  const rect = elements.stage.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / state.zoom;
+  const y = (event.clientY - rect.top) / state.zoom;
+  marquee.x = Math.min(marquee.startX, x);
+  marquee.y = Math.min(marquee.startY, y);
+  marquee.w = Math.abs(x - marquee.startX);
+  marquee.h = Math.abs(y - marquee.startY);
+  updateMarqueeView();
+}
+
+function endMarquee() {
+  const marquee = state.marquee;
+  if (!marquee) return;
+  window.removeEventListener('pointermove', onMarqueeMove);
+  state.marquee = null;
+  elements.marquee.hidden = true;
+  if (marquee.w < 2 || marquee.h < 2) {
+    if (!marquee.additive) selectNode(null);
+    return;
+  }
+  const hits = [];
+  for (const { node } of allNodes(boardRoot())) {
+    if (nodeMeta(node.id).hidden) continue;
+    const info = findPath(node.id);
+    if (!info) continue;
+    const a = info.rect;
+    const intersects =
+      a.x < marquee.x + marquee.w &&
+      a.x + a.w > marquee.x &&
+      a.y < marquee.y + marquee.h &&
+      a.y + a.h > marquee.y;
+    if (intersects) hits.push(node.id);
+  }
+  const ids = marquee.additive ? [...state.selectedIds, ...hits] : hits;
+  setSelection(ids, ids[ids.length - 1] || null);
+}
+
+function startMarquee(event, additive) {
+  if (!state.board) return;
+  const rect = elements.stage.getBoundingClientRect();
+  const x = (event.clientX - rect.left) / state.zoom;
+  const y = (event.clientY - rect.top) / state.zoom;
+  state.marquee = {
+    startX: x,
+    startY: y,
+    x,
+    y,
+    w: 0,
+    h: 0,
+    additive,
+  };
+  updateMarqueeView();
+  window.addEventListener('pointermove', onMarqueeMove);
+  window.addEventListener('pointerup', endMarquee, { once: true });
+  event.preventDefault();
+}
+
+function startPan(event) {
+  if (!state.spaceDown) return;
+  state.panning = {
+    startX: event.clientX,
+    startY: event.clientY,
+    scrollLeft: elements.canvasWrap.scrollLeft,
+    scrollTop: elements.canvasWrap.scrollTop,
+  };
+  elements.canvasWrap.classList.add('panning');
+  window.addEventListener('pointermove', movePan);
+  window.addEventListener('pointerup', endPan, { once: true });
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function movePan(event) {
+  if (!state.panning) return;
+  elements.canvasWrap.scrollLeft =
+    state.panning.scrollLeft - (event.clientX - state.panning.startX);
+  elements.canvasWrap.scrollTop =
+    state.panning.scrollTop - (event.clientY - state.panning.startY);
+}
+
+function endPan() {
+  state.panning = null;
+  elements.canvasWrap.classList.remove('panning');
+  window.removeEventListener('pointermove', movePan);
+}
+
 function onBoardPointerDown(event) {
-  if (state.editingTextId) return;
+  if (state.editingTextId || state.spaceDown) return;
   const nodeEl = event.target.closest('[data-node-id]');
   if (!nodeEl) {
-    if (!event.shiftKey) selectNode(null);
+    startMarquee(event, event.shiftKey);
     return;
   }
   const id = nodeEl.dataset.nodeId;
-  if (!state.selectedId || state.selectedId !== id) selectNode(id);
+  if (event.shiftKey) {
+    event.preventDefault();
+    toggleSelection(id);
+    return;
+  }
+  if (!state.selectedIds.includes(id)) selectNode(id);
   const info = findPath(id);
   if (!info) return;
+  if (nodeMeta(id).locked) return;
+  const origById = {};
+  for (const sid of state.selectedIds) {
+    if (nodeMeta(sid).locked) continue;
+    const target = findPath(sid);
+    if (target) origById[sid] = { x: target.node.x || 0, y: target.node.y || 0 };
+  }
+  if (Object.keys(origById).length === 0) return;
   startDrag(event, {
     type: 'move',
     id,
     startX: event.clientX,
     startY: event.clientY,
-    orig: { x: info.node.x || 0, y: info.node.y || 0 },
+    origById,
     moved: false,
   });
 }
 
 function onSelectionPointerDown(event) {
   const handle = event.target.closest('[data-handle]');
-  if (!handle || !state.selectedId) return;
+  if (!handle || !state.selectedId || state.selectedIds.length !== 1) return;
+  if (nodeMeta(state.selectedId).locked) return;
   const info = findPath(state.selectedId);
   if (!info) return;
   startDrag(event, {
@@ -893,6 +1158,7 @@ function onBoardDblClick(event) {
   state.editingTextId = info.node.id;
   state.editBefore = clone(state.board);
   state.selectedId = info.node.id;
+  state.selectedIds = [info.node.id];
   renderBoard();
   const editable = elements.board.querySelector(`[data-node-id="${CSS.escape(info.node.id)}"]`);
   if (editable) {
@@ -999,9 +1265,7 @@ function addComponent() {
 
 function duplicateSelected() {
   if (!state.board || !state.selectedId) return;
-  const info = findPath(state.selectedId);
-  if (!info) return;
-  const copy = clone(info.node);
+  const ids = state.selectedIds.length ? [...state.selectedIds] : [state.selectedId];
   const used = new Set(allNodes(boardRoot()).map((entry) => entry.node.id));
   const nextId = (prefix) => {
     let index = 1;
@@ -1010,15 +1274,22 @@ function duplicateSelected() {
     used.add(id);
     return id;
   };
-  const remap = (node) => {
-    node.id = nextId(node.type === 'text' ? 't' : 'n');
-    node.x = (node.x || 0) + 8;
-    node.y = (node.y || 0) + 8;
-    for (const child of node.children || []) remap(child);
-  };
-  remap(copy);
-  info.parent.children.splice(info.index + 1, 0, copy);
-  state.selectedId = copy.id;
+  const created = [];
+  for (const id of ids) {
+    const info = findPath(id);
+    if (!info) continue;
+    const copy = clone(info.node);
+    const remap = (node) => {
+      node.id = nextId(node.type === 'text' ? 't' : 'n');
+      node.x = (node.x || 0) + 8;
+      node.y = (node.y || 0) + 8;
+      for (const child of node.children || []) remap(child);
+    };
+    remap(copy);
+    info.parent.children.splice(info.index + 1, 0, copy);
+    created.push(copy.id);
+  }
+  setSelection(created, created[created.length - 1] || null);
   pushHistory();
   render();
   scheduleSave();
@@ -1026,9 +1297,13 @@ function duplicateSelected() {
 
 function deleteSelected() {
   if (!state.board || !state.selectedId) return;
-  const info = findPath(state.selectedId);
-  if (!info) return;
-  info.parent.children.splice(info.index, 1);
+  const ids = state.selectedIds.length ? [...state.selectedIds] : [state.selectedId];
+  for (const id of ids) {
+    const info = findPath(id);
+    if (!info) continue;
+    info.parent.children.splice(info.index, 1);
+  }
+  state.selectedIds = [];
   state.selectedId = null;
   pushHistory();
   render();
@@ -1037,10 +1312,33 @@ function deleteSelected() {
 
 function moveSelected(dx, dy) {
   if (!state.selectedId) return;
-  mutateSelected((node) => {
-    node.x = (node.x || 0) + dx;
-    node.y = (node.y || 0) + dy;
-  });
+  const ids = state.selectedIds.length ? [...state.selectedIds] : [state.selectedId];
+  const movable = ids.filter((id) => !nodeMeta(id).locked);
+  if (movable.length === 0) return;
+  const before = clone(state.board);
+  for (const id of movable) {
+    const info = findPath(id);
+    if (!info) continue;
+    info.node.x = (info.node.x || 0) + dx;
+    info.node.y = (info.node.y || 0) + dy;
+  }
+  void before;
+  pushHistory();
+  render();
+  scheduleSave();
+}
+
+function reorderSelected(direction) {
+  if (!state.board || !state.selectedId) return;
+  const info = findPath(state.selectedId);
+  if (!info) return;
+  const next = info.index + direction;
+  if (next < 0 || next >= info.parent.children.length) return;
+  const list = info.parent.children;
+  const [item] = list.splice(info.index, 1);
+  list.splice(next, 0, item);
+  pushHistory();
+  render();
   scheduleSave();
 }
 
@@ -1081,6 +1379,7 @@ async function loadProject(projectId) {
   if (state.boards.length === 0) {
     state.board = null;
     state.selectedId = null;
+    state.selectedIds = [];
     render();
     setStatus('Workspace sin tableros');
     return;
@@ -1100,6 +1399,12 @@ async function loadBoard(boardId) {
   state.board = payload.data;
   state.currentRev = state.board.rev;
   state.selectedId = null;
+  state.selectedIds = [];
+  try {
+    state.nodeMeta = JSON.parse(localStorage.getItem(metaStorageKey()) || '{}');
+  } catch {
+    state.nodeMeta = {};
+  }
   state.conflict = false;
   state.dirty = false;
   state.changeVersion = 0;
@@ -1158,6 +1463,7 @@ async function reloadAfterConflict() {
     state.dirty = false;
     state.changeVersion = 0;
     state.selectedId = null;
+    state.selectedIds = [];
     state.history = [clone(state.board)];
     state.historyIndex = 0;
     render();
@@ -1218,6 +1524,7 @@ function bindEvents() {
     },
     { passive: false }
   );
+  elements.canvasWrap.addEventListener('pointerdown', startPan, true);
   elements.board.addEventListener('pointerdown', onBoardPointerDown);
   elements.board.addEventListener('dblclick', onBoardDblClick);
   elements.board.addEventListener('focusout', onBoardFocusOut);
@@ -1240,6 +1547,12 @@ function bindEvents() {
         target.tagName === 'SELECT');
     const mod = event.ctrlKey || event.metaKey;
     if (editing) return;
+    if (event.code === 'Space') {
+      state.spaceDown = true;
+      elements.canvasWrap.classList.add('panning');
+      event.preventDefault();
+      return;
+    }
     if (mod && event.key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) redo();
@@ -1286,6 +1599,13 @@ function bindEvents() {
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveSelected(0, event.shiftKey ? 10 : 1);
+    }
+  });
+
+  window.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      state.spaceDown = false;
+      elements.canvasWrap.classList.remove('panning');
     }
   });
 

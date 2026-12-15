@@ -102,6 +102,21 @@ button { cursor: pointer; }
 .bl-panel-head h2 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--bl-text-muted); }
 
 .bl-layers { overflow: auto; padding: 6px; }
+.bl-layers { overflow: auto; padding: 6px; }
+.bl-layer-row { display: flex; align-items: center; gap: 2px; }
+.bl-layer-row .bl-layer { flex: 1; min-width: 0; }
+.bl-layer-actions { display: inline-flex; gap: 2px; }
+.bl-icon-btn {
+  background: transparent;
+  border: 0;
+  color: var(--bl-text-muted);
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1;
+}
+.bl-icon-btn:hover { background: var(--bl-panel-muted); color: var(--bl-text); }
+.bl-layer.hidden { opacity: .45; }
 .bl-layer {
   display: flex;
   align-items: center;
@@ -121,6 +136,12 @@ button { cursor: pointer; }
 .bl-layer.children { padding-left: 20px; }
 
 .bl-canvas-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.bl-canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  cursor: default;
+}
+.bl-canvas-wrap.panning { cursor: grab; }
 .bl-canvas-wrap {
   flex: 1;
   overflow: auto;
@@ -148,6 +169,13 @@ button { cursor: pointer; }
 .bl-node.image { object-fit: contain; }
 .bl-node.icon { display: flex; align-items: center; justify-content: center; }
 .bl-node[contenteditable="true"] { outline: 2px solid var(--bl-accent); cursor: text; overflow: visible; }
+.bl-marquee {
+  position: absolute;
+  border: 1px dashed var(--bl-selection);
+  background: color-mix(in srgb, var(--bl-selection) 14%, transparent);
+  pointer-events: none;
+  z-index: 900;
+}
 .bl-selection {
   position: absolute;
   border: 1.5px solid var(--bl-selection);

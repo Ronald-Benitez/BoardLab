@@ -172,6 +172,9 @@ Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 - Canvas con zoom (25–200 %), pan por scroll y rejilla de 8 px.
 - Capas a la izquierda; inspector a la derecha.
 - Arrastrar para mover; ocho handles para redimensionar; flechas 1 px (`Shift` 10 px).
+- Selección múltiple con `Shift` + click o selección rectangular en vacío; mover/duplicar/borrar en grupo.
+- Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar.
+- Pan con espacio + arrastre o scroll; zoom con `Ctrl/Cmd + rueda`.
 - Doble click en un texto para editarlo.
 - `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
 - Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.

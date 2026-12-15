@@ -42,6 +42,9 @@ Implementado en este corte:
   la app, escala la captura al tablero, genera `diff.png` y `report.json`.
 - Pendiente: mapa de paridad, revisión de fidelidad por bloque y extracción de
   assets de Penpot cuando el snapshot los incluya.
+- Editor: multiselección, selección rectangular, ocultar/bloquear, renombrar,
+  reordenar y pan con espacio implementados; guías entre hermanos y arrastre
+  para reordenar quedan como refinamiento.
 
 ## Resultado Fase 1
 
