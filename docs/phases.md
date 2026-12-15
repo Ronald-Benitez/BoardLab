@@ -18,14 +18,24 @@ Resumen histórico · Decisiones.
 | Fase 1 — Núcleo: esquema, renderer y edición | ✅ Finalizada | 2026-12-14 |
 | Fase 2 — Componentes, tokens e interacciones | ⏳ Planificada | — |
 | Fase 3 — API/CLI para agentes y workspace real | ⏳ Planificada | — |
-| Fase 4 — Importación de Penpot y paridad | ⏳ Planificada | — |
+| Fase 4 — Importación de Penpot y paridad | 🚧 En curso | — |
 | Fase 5 — Export, inventario y retirada de Penpot | ⏳ Planificada | — |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 2 — Componentes, tokens e
-interacciones. El detalle de la Fase 1 vive en
-[`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md).
+Fase 4 — Importación de Penpot y paridad.
+
+Implementado en este corte:
+
+- `import-penpot` con emparejamiento de temas Bright/Dark, tokens de color y
+  fuente, filtros `--only`/`--dry-run`/`--force` y validación previa.
+- Migración real de PocketTool: 148 tableros, 6317 nodos, 42 colores y 62
+  fuentes en `design/boardlab/`.
+- `inventory` (Markdown/JSON), `screenshot` de tableros con Chromium y
+  `app-shot` por ADB.
+- Pendiente: diff visual automatizado (`pixelmatch`), mapa de paridad y
+  revisión de fidelidad por bloque; el detalle de la Fase 1 vive en
+  [`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md).
 
 ## Resultado Fase 1
 

@@ -10,6 +10,8 @@ const project = require('../src/project');
 const workspace = require('../src/workspace');
 const { exportBoard } = require('../src/export');
 const { startServer } = require('../src/server');
+const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
+const { extractText, colorKey, fontKey } = require('../src/penpot');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -101,6 +103,44 @@ test('boardlab: export multi-tablero con interacciones y destinos validados', ()
     () => exportBoard(info, 'home'),
     (error) => error.code === 'VALIDATION_ERROR'
   );
+  fs.rmSync(info.root, { recursive: true, force: true });
+});
+
+test('boardlab: inventario y utilidades de importación Penpot', () => {
+  const { info } = makeProject();
+  const inventory = buildInventory(info);
+  assert.equal(inventory.totals.boards, 1);
+  assert.equal(inventory.totals.nodes, 1);
+  assert.match(renderInventoryMarkdown(inventory), /Inicio/);
+
+  const extracted = extractText({
+    type: 'root',
+    children: [
+      {
+        type: 'paragraph-set',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                text: 'Hola',
+                fontFamily: 'Roboto',
+                fontSize: '16',
+                fontWeight: '400',
+                textAlign: 'center',
+                fills: [{ fillColor: '#112233' }],
+              },
+            ],
+          },
+          { type: 'paragraph', children: [{ text: 'Mundo' }] },
+        ],
+      },
+    ],
+  });
+  assert.equal(extracted.text, 'Hola\nMundo');
+  assert.equal(extracted.run.fontFamily, 'Roboto');
+  assert.equal(colorKey('#112233'), 'c-112233');
+  assert.equal(fontKey(extracted.run), 'f-roboto-16-400');
   fs.rmSync(info.root, { recursive: true, force: true });
 });
 

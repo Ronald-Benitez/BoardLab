@@ -14,7 +14,10 @@ const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const validateTokenReference = (value, path, tokens) => {
   if (typeof value !== 'string') return;
   if (!value || value.startsWith('#') || value.startsWith('var(')) return;
-  const found = tokens.has(`color.${value}`) || tokens.has(value);
+  const found =
+    tokens.has(`color.${value}`) ||
+    tokens.has(`font.${value}`) ||
+    tokens.has(value);
   if (!found) fail(path, `Token desconocido: ${value}`);
 };
 
@@ -23,6 +26,7 @@ const flattenTokens = (tokens, prefix = '', result = new Set()) => {
   for (const [key, value] of Object.entries(tokens)) {
     const name = prefix ? `${prefix}.${key}` : key;
     if (value && typeof value === 'object' && !Array.isArray(value)) {
+      result.add(name);
       flattenTokens(value, name, result);
     } else {
       result.add(name);

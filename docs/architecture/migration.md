@@ -54,6 +54,19 @@ No se debe asumir que el orden de los archivos del ZIP es el orden del árbol.
 - Los vectores complejos se rasterizan o se reconstruyen; no se inventa un
   editor vectorial.
 
+## Comando
+
+```bash
+boardlab import-penpot <archivo.penpot> --page Bright --pair-page Dark \
+  [--only "13 · Registros"] [--dry-run] [--force]
+```
+
+- El importador lee el ZIP, empareja frames por nombre entre las páginas de
+  tema y convierte `text`, `rect`, `circle` y `frame` al esquema v2.
+- Genera tokens `c-<hex>` y `f-<familia>-<size>-<weight>` en ambos temas; los
+  colores de Dark se emparejan por rol y posición con Bright.
+- Los tableros existentes se omiten salvo `--force`.
+
 ## Spike
 
 1. Elegir un bloque representativo (por ejemplo `13 · Registros`).
@@ -108,12 +121,12 @@ No se borra Penpot ni el snapshot hasta que la paridad esté validada.
 
 ## Checklist
 
-- [ ] `manifest.json` leído y versión compatible.
-- [ ] Árbol reconstruido por padre/hijo, no por orden de archivos.
+- [x] `manifest.json` leído y versión compatible.
+- [x] Árbol reconstruido por padre/hijo, no por orden de archivos.
 - [ ] Assets extraídos y deduplicados.
-- [ ] Tokens mapeados o creados.
-- [ ] Interacciones sin destinos nulos.
-- [ ] Bright y Dark convertidos.
+- [x] Tokens mapeados o creados.
+- [x] Interacciones sin destinos nulos.
+- [x] Bright y Dark convertidos como temas emparejados.
 - [ ] PNG comparado con captura.
 - [ ] Bloque aprobado o marcado para reconstrucción.
-- [ ] Snapshot conservado.
+- [x] Snapshot conservado.

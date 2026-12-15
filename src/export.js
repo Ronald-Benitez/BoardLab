@@ -261,6 +261,31 @@ const exportProject = (projectInfo, options = {}) => {
     throw new BoardLabError('BOARD_NOT_FOUND', `No existe el tablero ${startId}.`);
   }
 
+  if (options.bare) {
+    const entry = boards.find((item) => item.board.id === startId);
+    const board = entry.board;
+    const interactions = interactionsMap(board);
+    return `<!doctype html>
+<html lang="es" data-theme="${escapeHtml(theme)}">
+<head>
+<meta charset="utf-8">
+<style>
+${themeCss(themes)}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: ${board.size.w}px; height: ${board.size.h}px; overflow: hidden; background: var(--color-background, #fff); }
+.stage { position: relative; width: ${board.size.w}px; height: ${board.size.h}px; overflow: hidden; background: var(--color-background, #fff); }
+.node { overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="stage" data-board="${escapeHtml(board.id)}">
+${renderNode(board.root, interactions)}
+</div>
+</body>
+</html>
+`;
+  }
+
   const pages = boards
     .map((entry) => {
       const board = entry.board;

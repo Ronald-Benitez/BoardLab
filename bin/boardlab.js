@@ -11,6 +11,9 @@ const project = require('../src/project');
 const registry = require('../src/registry');
 const workspaceModule = require('../src/workspace');
 const { exportBoard } = require('../src/export');
+const { importPenpot } = require('../src/penpot');
+const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
+const { screenshotBoard, captureApp } = require('../src/screenshot');
 const { startServer } = require('../src/server');
 
 const parseGlobal = (argv) => {
@@ -122,6 +125,10 @@ Comandos:
   boards set <id> <file>    Guarda un tablero (o - para stdin)
   themes list               Lista temas
   export <id>               Exporta HTML con temas
+  import-penpot <archivo>   Importa tableros de un snapshot .penpot
+  inventory                 Genera inventario Markdown del workspace
+  screenshot <id>           Captura PNG de un tablero con Chromium
+  app-shot --serial <s>     Captura PNG de la app por ADB
   serve                     Levanta el gateway
   version                   Versión
 
@@ -339,6 +346,81 @@ const cmdExport = (args, global) => {
   });
 };
 
+const cmdImportPenpot = (args, global) => {
+  const { options, positional } = parse(args, {
+    values: ['page', 'pair-page', 'theme', 'pair-theme', 'only', 'limit'],
+    booleans: ['force', 'dry-run'],
+  });
+  if (!positional[0]) {
+    throw new BoardLabError('USAGE', 'Falta la ruta del archivo .penpot.');
+  }
+  const entry = requireProject(global);
+  const result = importPenpot(entry, positional[0], {
+    page: options.page,
+    pairPage: options['pair-page'],
+    theme: options.theme,
+    pairTheme: options['pair-theme'],
+    only: options.only,
+    limit: options.limit ? Number(options.limit) : undefined,
+    force: Boolean(options.force),
+    dryRun: Boolean(options['dry-run']),
+  });
+  emit(global.json, result, () => {
+    print(`Página: ${result.page}${result.pairPage ? ` + ${result.pairPage}` : ''}`);
+    if (result.dryRun) {
+      print(`Dry run: ${result.boards} tablero(s), ${result.nodes} nodo(s), ${result.colors} color(es)`);
+      if (result.skipped) print(`Existentes: ${result.skipped}`);
+      return;
+    }
+    print(`Importados: ${result.boards} tablero(s), ${result.nodes} nodo(s)`);
+    print(`Colores nuevos: ${result.colors} · fuentes: ${result.fonts}`);
+    if (result.skipped) print(`Omitidos por existir: ${result.skipped}`);
+  });
+};
+
+const cmdInventory = (args, global) => {
+  const { options } = parse(args, { values: ['out'] });
+  const entry = requireProject(global);
+  const inventory = buildInventory(entry);
+  const markdown = renderInventoryMarkdown(inventory);
+  if (options.out) {
+    const file = path.resolve(options.out);
+    ensureDir(path.dirname(file));
+    fs.writeFileSync(file, markdown, 'utf8');
+    emit(global.json, { ...inventory, out: file }, () => print(`Inventario: ${file}`));
+    return;
+  }
+  if (global.json) {
+    emit(true, inventory, () => {});
+    return;
+  }
+  process.stdout.write(markdown);
+};
+
+const cmdScreenshot = (args, global) => {
+  const { options, positional } = parse(args, { values: ['theme', 'out'] });
+  if (!positional[0]) throw new BoardLabError('USAGE', 'Falta el id del tablero.');
+  const entry = requireProject(global);
+  const result = screenshotBoard(entry, positional[0], {
+    theme: options.theme,
+    out: options.out,
+  });
+  emit(global.json, result, () => {
+    print(`Captura: ${result.path} (${result.width}×${result.height}, ${result.bytes} bytes)`);
+  });
+};
+
+const cmdAppShot = (args, global) => {
+  const { options, positional } = parse(args, { values: ['serial', 'out'] });
+  const serial = options.serial || positional[0];
+  if (!serial) throw new BoardLabError('USAGE', 'Falta --serial para capturar la app.');
+  const out = options.out || path.join('shots', `app-${serial}-${Date.now()}.png`);
+  const result = captureApp(serial, out);
+  emit(global.json, result, () => {
+    print(`Captura app: ${result.path} (${result.bytes} bytes)`);
+  });
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -440,6 +522,18 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'export':
         cmdExport(global.rest, global);
+        break;
+      case 'import-penpot':
+        cmdImportPenpot(global.rest, global);
+        break;
+      case 'inventory':
+        cmdInventory(global.rest, global);
+        break;
+      case 'screenshot':
+        cmdScreenshot(global.rest, global);
+        break;
+      case 'app-shot':
+        cmdAppShot(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

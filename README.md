@@ -126,8 +126,11 @@ Un tablero (`pages/main/home.board.json`):
 ## Requisitos e instalación
 
 - Node.js 22 o superior.
-- Nada más para usar el gateway/CLI/export actual.
-- Playwright/Chromium solo si más adelante se usan capturas opcionales.
+- Nada más para usar el gateway/CLI/editor/export actual.
+- `unzip` en PATH para `import-penpot`.
+- Chromium/Chrome para `screenshot` (o define `BOARD_LAB_CHROMIUM`).
+- `adb` para `app-shot`.
+- Playwright/pixelmatch solo si más adelante se automatiza el diff visual.
 
 ```bash
 npm install
@@ -197,10 +200,30 @@ boardlab boards get home --json > board.json
 boardlab boards set home board.json        # exige rev actual
 boardlab export home --theme dark --out home.html
 boardlab validate
+boardlab inventory --out inventory.md
+boardlab screenshot home --theme dark --out shots/home.png
+boardlab app-shot --serial <serial> --out shots/app.png
 ```
 
 `boards set` acepta un archivo o `-` para leer JSON por stdin. El guardado sube
 `rev` automáticamente y hace copia `.bak` antes de sobrescribir.
+
+### Importar desde Penpot
+
+```bash
+boardlab import-penpot /ruta/pockettool.penpot --page Bright --pair-page Dark
+boardlab import-penpot snapshot.penpot --only "13 · Registros" --dry-run
+boardlab import-penpot snapshot.penpot --only "13 · Registros" --force
+```
+
+- Lee el ZIP `.penpot` (requiere `unzip` en PATH).
+- Convierte los frames superiores de una página en tableros; `--page` y
+  `--pair-page` emparejan colores entre temas (por defecto `Bright`/`Dark`).
+- Convierte `text`, `rect`, `circle` y `frame`; ignora componentes Penpot no
+  soportados y añade advertencia en el resultado.
+- Genera tokens de color/fuente y los añade a los temas; no duplica tableros.
+- `--dry-run` cuenta tableros/nodos/colores sin escribir.
+- Los tableros existentes se omiten salvo `--force`.
 
 ## Gateway HTTP
 

@@ -251,7 +251,7 @@ function renderSelection() {
   elements.selection.style.top = `${info.rect.y}px`;
   elements.selection.style.width = `${info.rect.w}px`;
   elements.selection.style.height = `${info.rect.h}px`;
-  elements.selectionId.textContent = info.node.id;
+  elements.selectionId.textContent = info.node.name || info.node.id;
 }
 
 function renderLayers() {
@@ -270,7 +270,8 @@ function renderLayers() {
     button.style.paddingLeft = `${8 + depth * 16}px`;
     const label = document.createElement('span');
     label.className = 'bl-layer-label';
-    label.textContent = node.id;
+    label.textContent = node.name || node.id;
+    label.title = node.id;
     const type = document.createElement('span');
     type.className = 'bl-layer-type';
     type.textContent = node.type;
