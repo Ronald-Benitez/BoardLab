@@ -101,6 +101,17 @@ división más simple. Los cambios se reflejan aquí.
 
 - **JSON, no HTML como fuente.** HTML es difícil de manipular, comparar y
   validar para un agente; el JSON es el punto medio.
+- **Presentación e interacciones.** El modo presentación reutiliza
+  `board.interactions` y el runtime de navegación/overlays del export, cargando
+  un tablero a la vez. Las 2680 interacciones del snapshot de Penpot se
+  importarán y validarán **después** de cerrar la revisión de paridad visual,
+  para no mezclar cambios funcionales con los de diseño. No añade dependencias:
+  ~482 KB de JSON y menos de 1 MB de RSS en el gateway.
+- **Gráficos.** BoardLab no incorpora los componentes React Native de PocketTool
+  (`react-native-svg`, Reanimated, contextos). Si se necesitan gráficos en
+  prototipos se reutiliza la lógica pura (`ChartSpec`, escalas, validación y
+  geometría) o se importan como SVG/ChartSpec estático y se renderizan con
+  SVG/DOM plano.
 - **Servidor local, no Electron.** Un navegador y Node bastan; menos RAM y menos
   empaquetado.
 - **Sin framework.** El DOM del editor es manejable a mano y el equipo conoce el

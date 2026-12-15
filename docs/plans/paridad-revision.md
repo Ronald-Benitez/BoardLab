@@ -167,6 +167,13 @@ actualizado:
 En cada lote, primero los estados base; después los modales/overlays; al final
 estados vacíos, error, permisos y notificaciones.
 
+## Después de la paridad: interacciones
+
+La importación y validación de las relaciones de Penpot se hace al terminar los
+lotes de paridad, no durante ellos. Así se evita mezclar correcciones visuales
+con cambios de flujo. El modo presentación reutilizará `board.interactions` y el
+runtime del export.
+
 ## Criterios de aceptación
 
 - Todos los tableros de producto tienen estado terminal (`approved` o

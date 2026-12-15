@@ -106,3 +106,17 @@ Antes de exportar:
 
 Un error de interacción no bloquea la edición, pero sí el export: el prototipo no
 debe publicarse con enlaces muertos.
+
+## Presentación e interacciones
+
+- El modo presentación reutiliza el mismo runtime y los mismos
+  `interactions` del export; no hay un segundo motor.
+- La importación de interacciones de Penpot (2680 relaciones: 1240 `navigate`,
+  992 `open-overlay`, 448 `close-overlay`) requiere conservar el mapa
+  `id Penpot → id BoardLab` y `frame Penpot → boardId`.
+- Se deja para después de la revisión de paridad visual; así los cambios de
+  diseño no se mezclan con la adopción de relaciones.
+- Al importar y al guardar se validan origen, destino, acción y duplicados; los
+  overlays anidados quedan fuera de v1.
+- Carga bajo demanda por tablero: el peso en RAM es el del tablero activo, no
+  el del workspace completo.
