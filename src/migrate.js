@@ -127,9 +127,26 @@ const countNodes = (node) => {
   return total;
 };
 
+const convertFillOpacity = (node) => {
+  if (!node || typeof node !== 'object') return node;
+  if (
+    node.style &&
+    typeof node.style === 'object' &&
+    node.style.fill &&
+    node.style.opacity !== undefined &&
+    node.style.fillOpacity === undefined
+  ) {
+    node.style.fillOpacity = node.style.opacity;
+    delete node.style.opacity;
+  }
+  for (const child of node.children || []) convertFillOpacity(child);
+  return node;
+};
+
 const migrateBoardData = (board) => {
   const before = JSON.stringify(board);
   if (board?.root) {
+    convertFillOpacity(board.root);
     convertIcons(board.root);
     if (isFlat(board.root) && (board.root.children || []).length > 1) {
       flatToTree(board.root);

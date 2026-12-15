@@ -511,7 +511,7 @@ const cmdAudit = (args, global) => {
       `Auditoría ${entry.name}: ${result.boards} tablero(s), ${result.totals.total} hallazgo(s)`
     );
     print(
-      `  ocultos: ${result.totals.occluded} · fuera: ${result.totals.outOfBounds} · nombres: ${result.totals.badName} · vacíos: ${result.totals.emptyText} · duplicados: ${result.totals.duplicate}`
+      `  ocultos: ${result.totals.occluded} · fuera: ${result.totals.outOfBounds} · nombres: ${result.totals.badName} · vacíos: ${result.totals.emptyText} · duplicados: ${result.totals.duplicate} · superpuestos: ${result.totals.overlapText}`
     );
     for (const board of filtered) {
       if (board.findings.length === 0) continue;

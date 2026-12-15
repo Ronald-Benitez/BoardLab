@@ -60,7 +60,14 @@ const themeCss = (themes) =>
 const styleCss = (style) => {
   if (!style || typeof style !== 'object') return '';
   const rules = [];
-  if (style.fill) rules.push(`background: var(--color-${style.fill})`);
+  if (style.fill) {
+    if (style.fillOpacity !== undefined && Number(style.fillOpacity) < 1) {
+      const pct = Math.max(0, Math.round(Number(style.fillOpacity) * 100));
+      rules.push(`background: color-mix(in srgb, var(--color-${style.fill}) ${pct}%, transparent)`);
+    } else {
+      rules.push(`background: var(--color-${style.fill})`);
+    }
+  }
   if (style.stroke) rules.push(`border: 1px solid var(--color-${style.stroke})`);
   if (style.color) rules.push(`color: var(--color-${style.color})`);
   if (style.radius !== undefined) rules.push(`border-radius: ${style.radius}px`);

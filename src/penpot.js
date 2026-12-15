@@ -190,7 +190,7 @@ const convertTree = (objects, frame, options) => {
     }
     if (object.type === 'rect' && object.r1) style.radius = round(object.r1);
     if (fill && Number.isFinite(Number(fill.fillOpacity)) && Number(fill.fillOpacity) < 1) {
-      style.opacity = Number(fill.fillOpacity);
+      style.fillOpacity = Number(fill.fillOpacity);
     }
     return style;
   };

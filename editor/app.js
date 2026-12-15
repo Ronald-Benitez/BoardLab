@@ -280,7 +280,14 @@ function nodeStyle(node) {
   if (node.w !== undefined) rules.width = `${node.w}px`;
   if (node.h !== undefined) rules.height = `${node.h}px`;
   const style = node.style || {};
-  if (style.fill) rules.background = `var(--color-${style.fill})`;
+  if (style.fill) {
+    if (style.fillOpacity !== undefined && Number(style.fillOpacity) < 1) {
+      const pct = Math.max(0, Math.round(Number(style.fillOpacity) * 100));
+      rules.background = `color-mix(in srgb, var(--color-${style.fill}) ${pct}%, transparent)`;
+    } else {
+      rules.background = `var(--color-${style.fill})`;
+    }
+  }
   if (style.stroke) rules.border = `1px solid var(--color-${style.stroke})`;
   if (style.color) rules.color = `var(--color-${style.color})`;
   if (style.radius !== undefined) rules.borderRadius = `${style.radius}px`;

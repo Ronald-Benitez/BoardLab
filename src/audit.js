@@ -45,7 +45,9 @@ const isOpaque = (node) => {
   if (!node || !node.style) return false;
   if (!node.style.fill) return false;
   const opacity = node.style.opacity !== undefined ? Number(node.style.opacity) : 1;
-  return opacity >= 0.99;
+  const fillOpacity =
+    node.style.fillOpacity !== undefined ? Number(node.style.fillOpacity) : 1;
+  return opacity >= 0.99 && fillOpacity >= 0.99;
 };
 
 const contains = (outer, inner, tolerance = 0.5) =>
@@ -167,6 +169,46 @@ const auditBoard = (board) => {
     }
   }
 
+  // Textos distintos superpuestos significativamente.
+  const textEntries = entries.filter(
+    (entry) => entry.depth > 0 && entry.node.type === 'text' && String(entry.node.text || '').trim()
+  );
+  for (let index = 0; index < textEntries.length; index += 1) {
+    const first = textEntries[index];
+    for (let other = index + 1; other < textEntries.length; other += 1) {
+      const second = textEntries[other];
+      if (String(first.node.text) === String(second.node.text)) continue;
+      const areaFirst = first.abs.w * first.abs.h;
+      const areaSecond = second.abs.w * second.abs.h;
+      if (areaFirst <= 0 || areaSecond <= 0) continue;
+      const overlapW = Math.max(
+        0,
+        Math.min(first.abs.x + first.abs.w, second.abs.x + second.abs.w) -
+          Math.max(first.abs.x, second.abs.x)
+      );
+      const overlapH = Math.max(
+        0,
+        Math.min(first.abs.y + first.abs.h, second.abs.y + second.abs.h) -
+          Math.max(first.abs.y, second.abs.y)
+      );
+      const overlap = overlapW * overlapH;
+      if (overlap <= 0.5 * Math.min(areaFirst, areaSecond)) continue;
+      findings.push({
+        type: 'overlap-text',
+        nodeId: second.node.id,
+        name: second.node.name || '',
+        text: second.node.text,
+        overlaps: {
+          nodeId: first.node.id,
+          name: first.node.name || '',
+          text: first.node.text,
+        },
+        rect: second.abs,
+        message: `Texto superpuesto con ${first.node.name || first.node.id}`,
+      });
+    }
+  }
+
   const summary = {
     total: findings.length,
     occluded: findings.filter((f) => f.type === 'occluded').length,
@@ -175,6 +217,7 @@ const auditBoard = (board) => {
     emptyText: findings.filter((f) => f.type === 'empty-text').length,
     zeroSize: findings.filter((f) => f.type === 'zero-size').length,
     duplicate: findings.filter((f) => f.type === 'duplicate').length,
+    overlapText: findings.filter((f) => f.type === 'overlap-text').length,
   };
   return { board: board.id, title: board.title || board.id, summary, findings };
 };
@@ -197,7 +240,7 @@ const auditWorkspace = (projectInfo, options = {}) => {
       acc.total += result.summary.total;
       return acc;
     },
-    { total: 0, occluded: 0, outOfBounds: 0, badName: 0, emptyText: 0, zeroSize: 0, duplicate: 0 }
+    { total: 0, occluded: 0, outOfBounds: 0, badName: 0, emptyText: 0, zeroSize: 0, duplicate: 0, overlapText: 0 }
   );
   return { project: projectInfo.id, boards: results.length, totals, results };
 };
