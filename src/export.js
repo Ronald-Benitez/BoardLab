@@ -165,24 +165,18 @@ const validateInteractions = (boards) => {
 const runtimeScript = (startId, defaultTheme) => `<script>
 (function () {
   var boards = Array.prototype.slice.call(document.querySelectorAll('[data-board-page]'));
+  var pages = document.getElementById('bl-pages');
   var overlay = document.getElementById('bl-overlay');
   var overlayStage = document.getElementById('bl-overlay-stage');
   var themeButtons = Array.prototype.slice.call(document.querySelectorAll('[data-theme-button]'));
+  var themeIds = themeButtons.map(function (button) { return button.dataset.themeButton; });
   var start = ${JSON.stringify(startId)};
+  var defaultTheme = ${JSON.stringify(defaultTheme)};
   var current = start;
+  var currentTheme = defaultTheme;
   var overlayBoard = null;
-
-  function setHash(hash) {
-    try { history.replaceState(null, '', hash); }
-    catch (error) { location.hash = hash; }
-  }
-
-  function setTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    themeButtons.forEach(function (button) {
-      button.disabled = button.dataset.themeButton === theme;
-    });
-  }
+  var overlayTrigger = null;
+  var navStack = [start];
 
   function parseHash() {
     var match = location.hash.match(/^#\\/([^/]+)\\/(.+)$/);
@@ -190,49 +184,122 @@ const runtimeScript = (startId, defaultTheme) => `<script>
     return null;
   }
 
-  function showBoard(id, updateHash) {
-    var target = boards.find(function (page) { return page.dataset.boardId === id; });
-    if (!target) return;
+  function hashFor(themeName, boardId) {
+    return '#/' + encodeURIComponent(themeName) + '/' + encodeURIComponent(boardId);
+  }
+
+  function boardPage(id) {
+    return boards.find(function (page) { return page.dataset.boardId === id; });
+  }
+
+  function setTheme(nextTheme) {
+    currentTheme = themeIds.indexOf(nextTheme) >= 0 ? nextTheme : defaultTheme;
+    document.documentElement.dataset.theme = currentTheme;
+    themeButtons.forEach(function (button) {
+      button.disabled = button.dataset.themeButton === currentTheme;
+    });
+  }
+
+  function writeHistory(mode, boardId) {
+    var hash = hashFor(currentTheme, boardId);
+    try {
+      if (mode === 'push') {
+        if (navStack[navStack.length - 1] !== boardId) navStack.push(boardId);
+        history.pushState({ board: boardId, stack: navStack.slice() }, '', hash);
+      } else {
+        history.replaceState({ board: boardId, stack: navStack.slice() }, '', hash);
+      }
+    } catch (error) {
+      location.hash = hash;
+    }
+  }
+
+  function showBoard(id, mode) {
+    var target = boardPage(id);
+    if (!target) return false;
     current = id;
     boards.forEach(function (page) { page.hidden = page !== target; });
-    if (updateHash !== false) {
-      var parsed = parseHash();
-      var theme = parsed ? parsed.theme : document.documentElement.dataset.theme;
-      setHash('#/' + encodeURIComponent(theme) + '/' + encodeURIComponent(id));
+    closeOverlay(false);
+    if (mode === 'push') {
+      writeHistory('push', id);
+    } else if (mode === 'sync') {
+      writeHistory('replace', id);
+    } else {
+      if (navStack[navStack.length - 1] === id) navStack[navStack.length - 1] = id;
+      else navStack = [id];
+      writeHistory('replace', id);
     }
-    closeOverlay();
+    return true;
   }
 
   function openOverlay(id) {
-    var target = boards.find(function (page) { return page.dataset.boardId === id; });
-    if (!target) return;
+    var target = boardPage(id);
+    var source = target && target.querySelector('.stage');
+    if (!source) return;
+    overlayTrigger = document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest('[data-interaction]')
+      : null;
     overlayBoard = id;
-    overlayStage.innerHTML = target.querySelector('.stage').innerHTML;
+    overlayStage.innerHTML = '';
+    overlayStage.appendChild(source.cloneNode(true));
     overlay.hidden = false;
+    overlay.setAttribute('aria-hidden', 'false');
+    if (pages) pages.setAttribute('aria-hidden', 'true');
+    var first = overlayStage.querySelector('[data-interaction], button, a[href], [tabindex]:not([tabindex="-1"])');
+    if (first && first.focus) first.focus();
+    else if (overlayStage.focus) overlayStage.focus();
   }
 
-  function closeOverlay() {
+  function closeOverlay(restoreFocus) {
+    if (!overlayBoard && overlay.hidden) return;
     overlayBoard = null;
     overlay.hidden = true;
+    overlay.setAttribute('aria-hidden', 'true');
     overlayStage.innerHTML = '';
+    if (pages) pages.removeAttribute('aria-hidden');
+    var trigger = overlayTrigger;
+    overlayTrigger = null;
+    if (restoreFocus !== false && trigger && document.contains(trigger) && trigger.focus) {
+      trigger.focus();
+    }
   }
 
   function activate(element) {
     var action = element.dataset.interaction;
     var to = element.dataset.to;
     if (action === 'navigate') {
-      showBoard(to, true);
+      if (to) showBoard(to, 'push');
     } else if (action === 'open-overlay') {
-      openOverlay(to);
+      if (to) openOverlay(to);
     } else if (action === 'close-overlay') {
-      closeOverlay();
+      closeOverlay(true);
     } else if (action === 'back') {
-      if (overlayBoard) closeOverlay();
-      else history.back();
+      if (overlayBoard) closeOverlay(true);
+      else if (navStack.length > 1) history.back();
+      else if (current !== start) showBoard(start, 'replace');
     }
   }
 
+  function syncFromLocation(event) {
+    var parsed = parseHash();
+    if (!parsed) return;
+    var id = parsed.board;
+    if (!boardPage(id)) return;
+    if (event && event.state && Array.isArray(event.state.stack)) {
+      navStack = event.state.stack.slice();
+    } else {
+      var index = navStack.lastIndexOf(id);
+      navStack = index >= 0 ? navStack.slice(0, index + 1) : [id];
+    }
+    setTheme(parsed.theme);
+    showBoard(id, 'sync');
+  }
+
   document.addEventListener('click', function (event) {
+    if (event.target === overlay) {
+      closeOverlay(true);
+      return;
+    }
     var target = event.target.closest && event.target.closest('[data-interaction]');
     if (!target) return;
     event.preventDefault();
@@ -241,7 +308,27 @@ const runtimeScript = (startId, defaultTheme) => `<script>
 
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && overlayBoard) {
-      closeOverlay();
+      closeOverlay(true);
+      return;
+    }
+    if (event.key === 'Tab' && overlayBoard) {
+      var focusables = Array.prototype.slice.call(
+        overlay.querySelectorAll('[data-interaction], button, a[href], [tabindex]:not([tabindex="-1"])')
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        overlayStage.focus();
+        return;
+      }
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
       return;
     }
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -253,26 +340,19 @@ const runtimeScript = (startId, defaultTheme) => `<script>
 
   themeButtons.forEach(function (button) {
     button.addEventListener('click', function () {
-      var theme = button.dataset.themeButton;
-      setTheme(theme);
-      var parsed = parseHash();
-      var boardId = parsed ? parsed.board : current;
-      setHash('#/' + encodeURIComponent(theme) + '/' + encodeURIComponent(boardId));
+      setTheme(button.dataset.themeButton);
+      writeHistory('replace', current);
     });
   });
 
-  window.addEventListener('hashchange', function () {
-    var parsed = parseHash();
-    if (!parsed) return;
-    setTheme(parsed.theme);
-    showBoard(parsed.board, false);
-  });
+  window.addEventListener('popstate', syncFromLocation);
+  window.addEventListener('hashchange', syncFromLocation);
 
   var initial = parseHash();
-  setTheme(initial ? initial.theme : ${JSON.stringify(defaultTheme)});
-  showBoard(initial && boards.some(function (page) { return page.dataset.boardId === initial.board; })
-    ? initial.board
-    : start, false);
+  setTheme(initial ? initial.theme : defaultTheme);
+  var initialBoard = initial && boardPage(initial.board) ? initial.board : start;
+  if (initialBoard !== start) navStack = [initialBoard];
+  showBoard(initialBoard, 'replace');
 })();
 </script>`;
 
@@ -370,6 +450,8 @@ body { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 #bl-overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 30; padding: 16px; overflow: auto; }
 #bl-overlay[hidden] { display: none; }
 #bl-overlay-stage .stage { box-shadow: 0 18px 60px rgba(0,0,0,.5); }
+#bl-overlay-stage:focus { outline: none; }
+#bl-overlay-stage[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -377,7 +459,7 @@ ${toggle}
 <main id="bl-pages">
 ${pages}
 </main>
-<div id="bl-overlay" hidden><div id="bl-overlay-stage"></div></div>
+<div id="bl-overlay" hidden aria-hidden="true"><div id="bl-overlay-stage" tabindex="-1" role="dialog" aria-modal="true" aria-label="Overlay"></div></div>
 ${runtimeScript(startId, workspace.defaultTheme || theme)}
 </body>
 </html>

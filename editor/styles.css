@@ -194,6 +194,10 @@ button { cursor: pointer; }
   user-select: none;
 }
 .bl-node[contenteditable="true"] { outline: 2px solid var(--bl-accent); cursor: text; overflow: visible; }
+.bl-guides { position: absolute; inset: 0; pointer-events: none; z-index: 1100; }
+.bl-guide { position: absolute; background: var(--bl-guide); }
+.bl-guide.x { top: 0; bottom: 0; width: 1px; }
+.bl-guide.y { left: 0; right: 0; height: 1px; }
 .bl-marquee {
   position: absolute;
   border: 1px dashed var(--bl-selection);
@@ -264,3 +268,7 @@ button { cursor: pointer; }
   .bl-main { grid-template-columns: 180px minmax(0, 1fr) 220px; }
   .bl-canvas-wrap { padding: 16px; }
 }
+
+.bl-layer-row.drag-over-top { box-shadow: inset 0 2px 0 var(--bl-selection); }
+.bl-layer-row.drag-over-bottom { box-shadow: inset 0 -2px 0 var(--bl-selection); }
+.bl-layer.dragging { opacity: .45; }

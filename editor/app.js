@@ -29,6 +29,7 @@ const state = {
   drag: null,
   editingTextId: null,
   editBefore: null,
+  layerDrag: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +52,7 @@ const elements = {
   canvasEmpty: $('canvas-empty'),
   stage: $('stage'),
   board: $('board'),
+  guides: $('guides'),
   marquee: $('marquee'),
   selection: $('selection'),
   zoomOut: $('zoom-out'),
@@ -428,6 +430,7 @@ function renderBoard() {
   elements.stage.style.zoom = String(state.zoom);
   applyTheme();
   elements.board.innerHTML = '';
+  if (!state.drag) renderGuides([]);
   const rootStyle = state.board.root.style || {};
   if (rootStyle.fill) {
     elements.board.style.background = `var(--color-${rootStyle.fill})`;
@@ -514,6 +517,61 @@ function renderLayers() {
     button.addEventListener('click', (event) => {
       if (event.shiftKey) toggleSelection(node.id);
       else selectNode(node.id);
+    });
+    button.draggable = true;
+    button.addEventListener('dragstart', (event) => {
+      if (nodeMeta(node.id).locked) {
+        event.preventDefault();
+        return;
+      }
+      state.layerDrag = node.id;
+      button.classList.add('dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', node.id);
+      }
+    });
+    button.addEventListener('dragend', () => {
+      state.layerDrag = null;
+      button.classList.remove('dragging');
+      elements.layers.querySelectorAll('.drag-over-top,.drag-over-bottom').forEach((row) => {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      });
+    });
+    row.addEventListener('dragover', (event) => {
+      if (!state.layerDrag || state.layerDrag === node.id) return;
+      const sourceInfo = findPath(state.layerDrag);
+      const targetInfo = findPath(node.id);
+      if (!sourceInfo || !targetInfo || sourceInfo.parent !== targetInfo.parent) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const rect = row.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      row.classList.toggle('drag-over-top', !after);
+      row.classList.toggle('drag-over-bottom', after);
+    });
+    row.addEventListener('dragleave', (event) => {
+      if (!row.contains(event.relatedTarget)) {
+        row.classList.remove('drag-over-top', 'drag-over-bottom');
+      }
+    });
+    row.addEventListener('drop', (event) => {
+      if (!state.layerDrag || state.layerDrag === node.id) return;
+      event.preventDefault();
+      const sourceInfo = findPath(state.layerDrag);
+      const targetInfo = findPath(node.id);
+      if (!sourceInfo || !targetInfo || sourceInfo.parent !== targetInfo.parent) return;
+      const rect = row.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      const list = targetInfo.parent.children;
+      const [moved] = list.splice(sourceInfo.index, 1);
+      let targetIndex = list.findIndex((item) => item.id === node.id);
+      if (targetIndex < 0) targetIndex = list.length - 1;
+      list.splice(after ? targetIndex + 1 : targetIndex, 0, moved);
+      state.layerDrag = null;
+      pushHistory();
+      render();
+      scheduleSave();
     });
     const actions = document.createElement('span');
     actions.className = 'bl-layer-actions';
@@ -1041,6 +1099,71 @@ function snap(value, event) {
   return Math.round(value / 8) * 8;
 }
 
+function renderGuides(guides) {
+  if (!elements.guides) return;
+  elements.guides.innerHTML = '';
+  for (const guide of guides || []) {
+    const line = document.createElement('div');
+    line.className = `bl-guide ${guide.orientation}`;
+    if (guide.orientation === 'x') line.style.left = `${guide.pos}px`;
+    else line.style.top = `${guide.pos}px`;
+    elements.guides.appendChild(line);
+  }
+}
+
+function nearestSnap(ownAnchors, targets, tolerance = 4) {
+  let best = null;
+  for (const own of ownAnchors) {
+    for (const target of targets) {
+      const delta = target - own;
+      if (Math.abs(delta) <= tolerance && (!best || Math.abs(delta) < Math.abs(best.delta))) {
+        best = { delta, pos: target };
+      }
+    }
+  }
+  return best;
+}
+
+function snapNodeWithGuides(id, x, y, w, h, event) {
+  if (event?.altKey) return { x, y, guides: [] };
+  const info = findPath(id);
+  if (!info) return { x, y, guides: [] };
+  const parent = info.parent || state.board.root;
+  const parentX = info.rect.x - (info.node.x || 0);
+  const parentY = info.rect.y - (info.node.y || 0);
+  const parentW = parent.w ?? state.board.size.w;
+  const parentH = parent.h ?? state.board.size.h;
+  const targetsX = [0, parentW / 2, parentW];
+  const targetsY = [0, parentH / 2, parentH];
+  for (const sibling of parent.children || []) {
+    if (!sibling || sibling.id === id || nodeMeta(sibling.id).hidden) continue;
+    const sx = sibling.x || 0;
+    const sy = sibling.y || 0;
+    const sw = sibling.w || 0;
+    const sh = sibling.h || 0;
+    targetsX.push(sx, sx + sw / 2, sx + sw);
+    targetsY.push(sy, sy + sh / 2, sy + sh);
+  }
+  const guides = [];
+  let nextX = x;
+  let nextY = y;
+  const snapX = nearestSnap([x, x + w / 2, x + w], targetsX);
+  if (snapX) {
+    nextX = x + snapX.delta;
+    guides.push({ orientation: 'x', pos: parentX + snapX.pos });
+  } else if (elements.gridToggle.checked) {
+    nextX = snap(x, event);
+  }
+  const snapY = nearestSnap([y, y + h / 2, y + h], targetsY);
+  if (snapY) {
+    nextY = y + snapY.delta;
+    guides.push({ orientation: 'y', pos: parentY + snapY.pos });
+  } else if (elements.gridToggle.checked) {
+    nextY = snap(y, event);
+  }
+  return { x: nextX, y: nextY, guides };
+}
+
 function setSelection(ids, primary = null) {
   state.selectedIds = [...new Set(ids.filter(Boolean))];
   state.selectedId =
@@ -1072,17 +1195,32 @@ function onPointerMove(event) {
   drag.moved = true;
   if (drag.type === 'move') {
     let primary = null;
+    const ids = Object.keys(drag.origById);
+    const single = ids.length === 1;
+    const snapped = single
+      ? snapNodeWithGuides(
+          drag.id,
+          drag.origById[drag.id].x + dx,
+          drag.origById[drag.id].y + dy,
+          findPath(drag.id)?.node.w || 0,
+          findPath(drag.id)?.node.h || 0,
+          event
+        )
+      : null;
+    if (snapped) renderGuides(snapped.guides);
+    else renderGuides([]);
     for (const [id, orig] of Object.entries(drag.origById)) {
       const info = findPath(id);
       if (!info) continue;
-      const nextX = snap(orig.x + dx, event);
-      const nextY = snap(orig.y + dy, event);
+      const nextX = snapped ? snapped.x : snap(orig.x + dx, event);
+      const nextY = snapped ? snapped.y : snap(orig.y + dy, event);
       info.node.x = nextX;
       info.node.y = nextY;
       if (id === drag.id) primary = { x: nextX, y: nextY };
     }
     if (primary) elements.coords.textContent = `x ${primary.x} · y ${primary.y}`;
   } else {
+    renderGuides([]);
     const info = findPath(drag.id);
     if (!info) return;
     const node = info.node;
@@ -1132,6 +1270,7 @@ function endDrag() {
   window.removeEventListener('pointermove', onPointerMove);
   window.removeEventListener('pointerup', endDrag);
   state.drag = null;
+  renderGuides([]);
   if (drag.moved) {
     pushHistory();
     render();
@@ -1140,6 +1279,7 @@ function endDrag() {
 }
 
 function startDrag(event, drag) {
+  renderGuides([]);
   state.drag = drag;
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', endDrag, { once: true });

@@ -27,12 +27,9 @@ previsualizar temas.
 
 ## Estado actual
 
-- **Fase 0 — Base documental:** finalizada.
-- **Fase 0.1 — Agnosticismo multi-proyecto:** finalizada.
-- **Fase 1 — Núcleo:** finalizada; esquema v2, validador, workspace,
-  gateway/CLI, export HTML, editor visual, `dist` y pruebas.
-- **Fase 2 — Componentes, tokens e interacciones:** planificada (preview y
-  runtime de interacciones, componentes instanciables).
+- **Fases 0–4:** finalizadas (núcleo, componentes/tokens/interacciones,
+  API/CLI/workspace, importación Penpot y paridad con interacciones).
+- **Fase 5 — Export, inventario y retirada de Penpot:** siguiente fase.
 
 El detalle vive en [`docs/phases.md`](docs/phases.md).
 
@@ -173,14 +170,15 @@ Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 - Capas a la izquierda en árbol desplegable: jerarquía real o inferida por contención geométrica en tableros planos importados; el inspector muestra el contenedor. Inspector a la derecha.
 - Arrastrar para mover; ocho handles para redimensionar; flechas 1 px (`Shift` 10 px).
 - Selección múltiple con `Shift` + click o selección rectangular en vacío; mover/duplicar/borrar en grupo.
-- Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar.
+- Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar o arrastrando en la lista de capas.
+- Guías de alineación con bordes/centros del tablero y nodos hermanos; rejilla de 8 px y `Alt` para desactivar snapping.
 - Pan con espacio + arrastre o scroll; zoom con `Ctrl/Cmd + rueda`.
 - Iconos: los nodos `type: "icon"` se renderizan con la fuente MaterialIcons embebida (editor y export autocontenido); `import-penpot` y `migrate` convierten textos de Material Symbols a nodos icon.
 - Doble click en un texto para editarlo.
 - `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
 - Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
 - Autosave con debounce de 700 ms y `rev`; conflicto `409` muestra aviso y recarga.
-- Selector de tema `light`/`dark`, botón **Exportar** y **Presentar** (prototipo navegable con las interacciones importadas).
+- Selector de tema `light`/`dark`, botón **Exportar** y **Presentar** (prototipo navegable con interacciones, historial del navegador, overlays y temas).
 
 ### Proyectos
 

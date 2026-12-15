@@ -23,7 +23,8 @@ inventa pantallas, textos ni estados.
 
 ## Inventario
 
-El workspace de PocketTool tiene **148 tableros**:
+El workspace de PocketTool tiene **151 tableros** (148 migrados más
+`11-drawer-planificacion`, `11-drawer-modulos` y `16e-evolucion`):
 
 - **Sistema de diseño (01–10):** tokens, tipografía, superficies, acciones,
   formularios, datos, feedback, listas y diálogo base. Se usan como referencia
@@ -37,8 +38,9 @@ El workspace de PocketTool tiene **148 tableros**:
 - **Estados y notificaciones:** vacíos, vencidos, permisos, notificaciones y
   widgets.
 
-El ledger en `design/boardlab/review/ledger.json` del proyecto enumera los 148
-tableros con `kind`, `group`, `status` y `divergences`.
+El ledger en `design/boardlab/review/ledger.json` del proyecto enumera los 151
+tableros con `kind`, `group`, `status` y `divergences`; todos tienen estado
+terminal (`139 approved`, `12 reference`) y no quedan divergencias abiertas.
 
 ## Flujo por tablero
 
@@ -220,5 +222,8 @@ boardlab validate
 - 6 nombres `[object Object]` en `12-inicio`.
 
 El caso `11-drawer` quedó corregido con `--fix-occluded` (6 nodos eliminados).
-Los demás se revisan en los lotes correspondientes; los fuera de tablero deben
-evaluarse caso a caso antes de borrar (pueden ser decoración intencional).
+Tras la revisión de los 7 lotes, la auditoría global actual tiene **3
+hallazgos `out-of-bounds` intencionales** documentados en ledger:
+`13-registros` (chip de créditos en scroll horizontal) y `25f-selector-swipe`
+(fila deslizada). El resto de hallazgos quedó corregido; `boardlab validate`
+está en verde sobre los 151 tableros.

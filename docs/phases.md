@@ -4,8 +4,8 @@
 histórico de BoardLab.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 1 · Resultados Fase 0/0.1 ·
-Resumen histórico · Decisiones.
+**Secciones:** Estado · Fase activa · Resultado Fase 4 · Resultado Fase 1 ·
+Resultados Fase 0/0.1 · Resumen histórico · Decisiones.
 
 **Última actualización:** 2026-12-14
 
@@ -18,52 +18,42 @@ Resumen histórico · Decisiones.
 | Fase 1 — Núcleo: esquema, renderer y edición | ✅ Finalizada | 2026-12-14 |
 | Fase 2 — Componentes, tokens e interacciones | ✅ Finalizada | 2026-12-14 |
 | Fase 3 — API/CLI para agentes y workspace real | ✅ Finalizada | 2026-12-14 |
-| Fase 4 — Importación de Penpot y paridad | 🚧 En curso | — |
+| Fase 4 — Importación de Penpot y paridad | ✅ Finalizada | 2026-12-14 |
 | Fase 5 — Export, inventario y retirada de Penpot | ⏳ Planificada | — |
 
 ## Fase activa
 
-Fase 4 — Importación de Penpot y paridad.
+No hay fase activa. La siguiente es la Fase 5 — Export, inventario y retirada
+de Penpot.
 
-Implementado en este corte:
+## Resultado Fase 4
 
 - `import-penpot` con emparejamiento de temas Bright/Dark, tokens de color y
   fuente, filtros `--only`/`--dry-run`/`--force` y validación previa.
-- Migración real de PocketTool: 148 tableros, 6317 nodos, 42 colores y 62
-  fuentes en `design/boardlab/`.
-- `inventory` (Markdown/JSON), `screenshot` de tableros con Chromium y
-  `app-shot` por ADB.
-- Componentes: plantillas en `components/index.json`, props tipadas, overrides
-  de texto/estilo, instancias renderizadas en editor y export, validación de
-  props/overrides y alta desde el editor (`+ Componente`).
-- Interacciones: importadas y validadas 1313 relaciones de Penpot en 140
-  tableros (596 navigate, 493 open-overlay, 224 close-overlay; 23 omitidas de
-  nodos que ya no existen en el diseño actual). Validación de destinos y
-  duplicados en workspace. Botón Presentar en el editor reutiliza el runtime
-  del export.
-- Gráficos: decisión de no incorporar React Native; lógica pura o SVG/ChartSpec
-  estático (documentado en architecture/overview.md y runtime.md).
-- Paridad: decoder/encoder PNG propio, `parity` compara prototipo vs captura de
-  la app, escala la captura al ancho del tablero, genera `diff.png` y
-  `report.json`. `audit` detecta componentes extra (ocultos, fuera de tablero,
-  nombres inválidos, vacíos, duplicados) y `--fix-occluded` los elimina.
-- Plan de revisión vista/modal en
-  [`plans/paridad-revision.md`](plans/paridad-revision.md) y ledger inicial en
-  `PocketTool/design/boardlab/review/ledger.json` (148 tableros).
-- Auditoría inicial: 120 hallazgos en 18 tableros; `11-drawer` corregido
-  eliminando 6 nodos ocultos (incluidos `7:15` y `$2,487.50`).
+- Migración real de PocketTool: 148 tableros migrados (151 actuales con drawer
+  expandido y Evolución), jerarquía real e iconos `type: "icon"`.
+- `inventory` (Markdown/JSON), `screenshot` con Chromium y `app-shot` por ADB.
+- Componentes: plantillas en `components/index.json`, props tipadas, overrides,
+  instancias en editor/export y alta desde el editor (`+ Componente`).
+- Interacciones: 1382 relaciones en 143 tableros (663 `navigate`, 495
+  `open-overlay`, 224 `close-overlay`) importadas y validadas (destinos,
+  duplicados, triggers). Subsecciones internas validadas: drawer expandido,
+  Finanzas/Catálogos, Compromisos/Análisis, Resumen/Evolución (`16e`),
+  Presupuestos/Plantillas. Botón **Presentar** reutiliza el runtime del export.
+- Gráficos: sin React Native; lógica pura o SVG/ChartSpec estático.
+- Paridad: revisión por lotes cerrada; ledger en
+  `PocketTool/design/boardlab/review/ledger.json` con 151 tableros (139
+  `approved`, 12 `reference`) y 0 divergencias abiertas.
+- Auditoría: corregidos los hallazgos de nodos fuera de tablero, nombres y
+  textos superpuestos; quedan 3 `out-of-bounds` intencionales aceptados en
+  ledger (`13-registros`, `25f-selector-swipe`).
 - Editor: multiselección, selección rectangular, ocultar/bloquear, renombrar,
-  reordenar y pan con espacio implementados; guías entre hermanos y arrastre
-  para reordenar quedan como refinamiento.
-- Capas: árbol desplegable con jerarquía real o inferida por contención para
-  tableros planos de Penpot; inspector con contenedor; deep links
-  `#/<proyecto>/<tablero>/<tema>` en el editor.
-- Migración `boardlab migrate`: los 148 tableros de PocketTool quedaron con
-  jerarquía real en el JSON (frames contenedores con hijos en coordenadas
-  relativas) e iconos convertidos a `type: "icon"`.
-- Canvas: scroll horizontal/vertical corregido (sin recorte por centrado flex);
-  zoom con CSS `zoom` que respeta el área desplazable. Iconos MaterialIcons
-  embebidos en editor y export.
+  reordenar (botones o arrastre en capas), pan con espacio, snapping 8 px,
+  guías de alineación con tablero/hermanos, capas jerárquicas, zoom y deep
+  links. Presentación con historial del navegador, overlays con foco atrapado,
+  cierre por fondo/Escape y tema.
+- Canvas: scroll corregido, CSS `zoom` y MaterialIcons embebidos.
+- Verificación: 9 pruebas, `docs:audit` y validación del workspace en verde.
 
 ## Resultado Fase 1
 

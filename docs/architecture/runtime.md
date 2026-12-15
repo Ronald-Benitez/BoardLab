@@ -46,7 +46,7 @@ Assets · Accesibilidad · Validación.
 - Click en un nodo con interacción la ejecuta.
 - Click en un nodo sin interacción no hace nada; no hay “links” implícitos.
 - `Escape` cierra el overlay activo.
-- El historial del navegador se sincroniza con la navegación del prototipo.
+- El historial del navegador se sincroniza con `pushState`/`popstate`: atrás y adelante restauran tablero y tema; la acción `back` vuelve al tablero anterior del prototipo.
 
 ## Navegación
 
@@ -60,7 +60,7 @@ Assets · Accesibilidad · Validación.
 
 - Un overlay es un tablero con `size` menor o igual al viewport.
 - Se renderiza sobre un fondo semitransparente del propio prototipo.
-- `close-overlay` y `Escape` cierran.
+- `close-overlay`, `Escape` y click en el fondo cierran; el foco queda atrapado en el overlay y vuelve al control de origen al cerrar.
 - Un overlay puede navegar a otro tablero; al volver, se cierra el overlay.
 - No se permiten overlays anidados en v1.
 

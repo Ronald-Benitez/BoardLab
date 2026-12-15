@@ -93,6 +93,10 @@ test('boardlab: export multi-tablero con interacciones y destinos validados', ()
   assert.match(html, /data-interaction="navigate"/);
   assert.match(html, /data-board-id="second"/);
   assert.match(html, /id="bl-overlay"/);
+  assert.match(html, /history\.pushState/);
+  assert.match(html, /addEventListener\('popstate'/);
+  assert.match(html, /aria-modal="true"/);
+  assert.match(html, /cloneNode\(true\)/);
 
   const broken = workspace.getBoard(info, 'home').board;
   workspace.saveBoard(
