@@ -263,7 +263,7 @@ porcentaje de píxeles distintos y genera:
 - `shots/parity/<boardId>/report.json`
 
 Opciones: `--theme`, `--threshold` (0–1, por defecto 0.1), `--no-fit`,
-`--stretch`, `--out-dir`, `--board-image`, `--app-image`. Por defecto la
+`--stretch`, `--app-crop x,y,w,h`, `--out-dir`, `--board-image`, `--app-image`. Por defecto la
 captura de la app se escala al ancho del tablero conservando proporción y se
 compara el área visible común; `--stretch` fuerza el tamaño del tablero y
 `--no-fit` compara píxeles originales. El diff usa un decoder/encoder PNG

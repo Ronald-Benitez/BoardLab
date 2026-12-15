@@ -64,7 +64,9 @@ tableros con `kind`, `group`, `status` y `divergences`.
 
 Para modales: capturar primero la vista padre sin modal y luego con el modal
 abierto; confirmar que el overlay no deja componentes interactivos ni textos
-del estado anterior visibles por error.
+del estado anterior visibles por error. Si el tablero del modal es solo la
+tarjeta, usar `parity --app-crop x,y,w,h` con el recorte de la tarjeta en la
+captura de la app.
 
 ## Componentes extra
 
@@ -95,6 +97,10 @@ es obligatoria.
 
 Tipos: `EXTRA`, `MISSING`, `LAYOUT`, `TYPO`, `COLOR`, `ICON`, `SPACING`,
 `COPY`, `STATE`, `DATA`.
+
+La captura de paridad debe usar el mismo idioma que el diseño (PocketTool está
+en español en los tableros); si la app está en otro idioma, cambiar el idioma
+antes de medir o registrar la diferencia como `accepted` temporal con motivo.
 
 Severidades:
 

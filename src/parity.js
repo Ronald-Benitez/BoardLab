@@ -22,9 +22,23 @@ const resizeNearest = (image, width, height) => {
   return { width, height, data };
 };
 
+const cropImage = (image, crop) => {
+  const x = Math.max(0, Math.min(image.width - 1, Math.floor(crop.x)));
+  const y = Math.max(0, Math.min(image.height - 1, Math.floor(crop.y)));
+  const w = Math.max(1, Math.min(image.width - x, Math.floor(crop.w)));
+  const h = Math.max(1, Math.min(image.height - y, Math.floor(crop.h)));
+  const data = Buffer.alloc(w * h * 4);
+  for (let row = 0; row < h; row += 1) {
+    const from = ((y + row) * image.width + x) * 4;
+    image.data.copy(data, row * w * 4, from, from + w * 4);
+  }
+  return { width: w, height: h, data };
+};
+
 const compareImages = (boardBuffer, appBuffer, options = {}) => {
   const board = png.decode(boardBuffer);
-  const appOriginal = png.decode(appBuffer);
+  const rawApp = png.decode(appBuffer);
+  const appOriginal = options.appCrop ? cropImage(rawApp, options.appCrop) : rawApp;
   const threshold = options.threshold ?? 0.1;
   const limit = threshold * 255;
   const fit = options.fit === undefined ? 'width' : options.fit;
@@ -136,7 +150,7 @@ const runParity = (projectInfo, boardId, options = {}) => {
   const report = compareImages(
     fs.readFileSync(boardPath),
     fs.readFileSync(appPath),
-    { threshold: options.threshold, fit: options.fit }
+    { threshold: options.threshold, fit: options.fit, appCrop: options.appCrop }
   );
   const diffPath = path.join(outDir, 'diff.png');
   fs.writeFileSync(diffPath, report.diffPng);

@@ -15,6 +15,17 @@ const { importPenpot } = require('../src/penpot');
 const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { screenshotBoard, captureApp } = require('../src/screenshot');
 const { runParity } = require('../src/parity');
+
+const parseCrop = (value) => {
+  if (!value) return undefined;
+  const parts = String(value)
+    .split(',')
+    .map((part) => Number(part.trim()));
+  if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) {
+    throw new BoardLabError('USAGE', '--app-crop usa x,y,w,h en píxeles.');
+  }
+  return { x: parts[0], y: parts[1], w: parts[2], h: parts[3] };
+};
 const { migrateWorkspace } = require('../src/migrate');
 const { auditWorkspace, fixOccluded } = require('../src/audit');
 const { startServer } = require('../src/server');
@@ -429,7 +440,7 @@ const cmdAppShot = (args, global) => {
 
 const cmdParity = (args, global) => {
   const { options, positional } = parse(args, {
-    values: ['serial', 'theme', 'app-image', 'board-image', 'out-dir', 'threshold'],
+    values: ['serial', 'theme', 'app-image', 'board-image', 'out-dir', 'threshold', 'app-crop'],
     booleans: ['no-fit', 'stretch'],
   });
   if (!positional[0]) throw new BoardLabError('USAGE', 'Falta el id del tablero.');
@@ -442,6 +453,7 @@ const cmdParity = (args, global) => {
     outDir: options['out-dir'],
     threshold: options.threshold !== undefined ? Number(options.threshold) : undefined,
     fit: options['no-fit'] ? 'none' : options.stretch ? 'stretch' : 'width',
+    appCrop: parseCrop(options['app-crop']),
   });
   emit(global.json, result, () => {
     print(`Paridad ${result.board}: ${result.percentage.toFixed(2)}% distinto`);
