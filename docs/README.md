@@ -51,6 +51,9 @@ duplicar reglas ni crear archivos gigantes.
   paridad app ↔ prototipo exportado.
 - [`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md): plan de la
   Fase 1.
+- [`plans/paridad-revision.md`](plans/paridad-revision.md): plan de revisión de
+  paridad vista por vista y modal por modal, auditoría de componentes extra y
+  ledger de divergencias.
 - [`legacy/README.md`](legacy/README.md): índice del archivo histórico; reglas
   en [`legacy/AGENTS.md`](legacy/AGENTS.md).
 

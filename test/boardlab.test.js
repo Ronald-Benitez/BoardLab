@@ -15,6 +15,7 @@ const { extractText, colorKey, fontKey } = require('../src/penpot');
 const png = require('../src/png');
 const { compareImages } = require('../src/parity');
 const { migrateBoardData } = require('../src/migrate');
+const { auditBoard, removeNodes } = require('../src/audit');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -302,6 +303,36 @@ test('boardlab: migracion anida capas planas y convierte iconos', () => {
   assert.equal(card.children[0].y, 12);
   assert.equal(card.children[1].type, 'icon');
   assert.equal(card.children[1].name, 'wifi');
+});
+
+test('boardlab: auditoria detecta nodos ocultos y los puede eliminar', () => {
+  const board = {
+    schema: 2,
+    id: 'audit',
+    title: 'Audit',
+    page: 'main',
+    size: { w: 300, h: 300 },
+    root: {
+      id: 'root',
+      type: 'frame',
+      x: 0,
+      y: 0,
+      w: 300,
+      h: 300,
+      children: [
+        { id: 't1', type: 'text', x: 10, y: 10, w: 60, h: 20, text: '7:15', style: { color: 'text' } },
+        { id: 'bg', type: 'rect', name: 'panel', x: 0, y: 0, w: 300, h: 300, style: { fill: 'surface' } },
+      ],
+    },
+    interactions: [],
+    rev: 1,
+  };
+  const result = auditBoard(board);
+  assert.equal(result.summary.occluded, 1);
+  assert.equal(result.findings.find((f) => f.type === 'occluded').nodeId, 't1');
+  const removed = removeNodes(board.root, new Set(['t1']));
+  assert.equal(removed, 1);
+  assert.equal(auditBoard(board).summary.occluded, 0);
 });
 
 test('boardlab: gateway expone proyectos, tableros y export', async () => {

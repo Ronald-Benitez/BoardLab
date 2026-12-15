@@ -360,6 +360,7 @@ están en [`docs/architecture/migration.md`](docs/architecture/migration.md).
 - [Migración desde Penpot](docs/architecture/migration.md)
 - [Paridad visual](docs/architecture/parity.md)
 - [Plan de la Fase 1](docs/plans/fase-01-nucleo-editor.md)
+- [Plan de revisión de paridad](docs/plans/paridad-revision.md)
 - [Histórico](docs/legacy/README.md)
 
 ## Verificación

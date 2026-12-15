@@ -16,6 +16,7 @@ const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { screenshotBoard, captureApp } = require('../src/screenshot');
 const { runParity } = require('../src/parity');
 const { migrateWorkspace } = require('../src/migrate');
+const { auditWorkspace, fixOccluded } = require('../src/audit');
 const { startServer } = require('../src/server');
 
 const parseGlobal = (argv) => {
@@ -133,6 +134,7 @@ Comandos:
   app-shot --serial <s>     Captura PNG de la app por ADB
   parity <id>               Compara prototipo y app (reporte + diff PNG)
   migrate                   Anida capas y convierte iconos en los tableros
+  audit [boardId]           Detecta nodos extra: ocultos, fuera de tablero, etc.
   serve                     Levanta el gateway
   version                   Versión
 
@@ -466,6 +468,53 @@ const cmdMigrate = (args, global) => {
   });
 };
 
+const cmdAudit = (args, global) => {
+  const { options, positional } = parse(args, {
+    values: ['type'],
+    booleans: ['fix-occluded', 'dry-run'],
+  });
+  const entry = requireProject(global);
+  if (options['fix-occluded']) {
+    const fixed = fixOccluded(entry, {
+      boardId: positional[0],
+      dryRun: Boolean(options['dry-run']),
+    });
+    emit(global.json, fixed, () => {
+      print(
+        `${fixed.dryRun ? 'Dry run' : 'Corregidos'}: ${fixed.boards} tablero(s), ${fixed.removed} nodo(s) ocultos eliminados`
+      );
+      for (const item of fixed.detail) print(`  ${item.id}: ${item.removed}`);
+    });
+    return;
+  }
+  const result = auditWorkspace(entry, { boardId: positional[0] });
+  const filtered = options.type
+    ? result.results.map((board) => ({
+        ...board,
+        findings: board.findings.filter((finding) => finding.type === options.type),
+      }))
+    : result.results;
+  emit(global.json, { ...result, results: filtered }, () => {
+    print(
+      `Auditoría ${entry.name}: ${result.boards} tablero(s), ${result.totals.total} hallazgo(s)`
+    );
+    print(
+      `  ocultos: ${result.totals.occluded} · fuera: ${result.totals.outOfBounds} · nombres: ${result.totals.badName} · vacíos: ${result.totals.emptyText} · duplicados: ${result.totals.duplicate}`
+    );
+    for (const board of filtered) {
+      if (board.findings.length === 0) continue;
+      print(`\n${board.title} (${board.board}) · ${board.findings.length}`);
+      for (const finding of board.findings.slice(0, 30)) {
+        const detail = finding.text !== undefined ? ` "${finding.text}"` : '';
+        print(`  [${finding.type}] ${finding.name || finding.nodeId}${detail} — ${finding.message}`);
+      }
+      if (board.findings.length > 30) {
+        print(`  … ${board.findings.length - 30} más`);
+      }
+    }
+  });
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -585,6 +634,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'migrate':
         cmdMigrate(global.rest, global);
+        break;
+      case 'audit':
+        cmdAudit(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

@@ -39,9 +39,14 @@ Implementado en este corte:
 - Interacciones: runtime de export con `navigate`, overlays y `back`; validación
   de destinos.
 - Paridad: decoder/encoder PNG propio, `parity` compara prototipo vs captura de
-  la app, escala la captura al tablero, genera `diff.png` y `report.json`.
-- Pendiente: mapa de paridad, revisión de fidelidad por bloque y extracción de
-  assets de Penpot cuando el snapshot los incluya.
+  la app, escala la captura al ancho del tablero, genera `diff.png` y
+  `report.json`. `audit` detecta componentes extra (ocultos, fuera de tablero,
+  nombres inválidos, vacíos, duplicados) y `--fix-occluded` los elimina.
+- Plan de revisión vista/modal en
+  [`plans/paridad-revision.md`](plans/paridad-revision.md) y ledger inicial en
+  `PocketTool/design/boardlab/review/ledger.json` (148 tableros).
+- Auditoría inicial: 120 hallazgos en 18 tableros; `11-drawer` corregido
+  eliminando 6 nodos ocultos (incluidos `7:15` y `$2,487.50`).
 - Editor: multiselección, selección rectangular, ocultar/bloquear, renombrar,
   reordenar y pan con espacio implementados; guías entre hermanos y arrastre
   para reordenar quedan como refinamiento.
