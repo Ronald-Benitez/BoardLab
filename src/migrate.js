@@ -76,16 +76,25 @@ const flatToTree = (root) => {
     rect: rectOf(node),
     children: [],
   }));
+  const boardArea = areaOf({ x: 0, y: 0, w: root.w || 0, h: root.h || 0 });
   const assigned = new Map();
   for (const entry of siblings) {
     const area = areaOf(entry.rect);
     let parentEntry = null;
-    let parentArea = Infinity;
     for (const candidate of siblings) {
       if (candidate === entry) continue;
+      if (candidate.index >= entry.index) continue;
       if (!CONTAINERS.has(candidate.node.type)) continue;
       const candidateArea = areaOf(candidate.rect);
-      if (candidateArea <= area || candidateArea >= parentArea) continue;
+      if (candidateArea <= area) continue;
+      // Un overlay/dim de pantalla completa no es un contenedor de la pantalla.
+      if (
+        /overlay|backdrop|scrim|dim/i.test(String(candidate.node.name || '')) &&
+        boardArea > 0 &&
+        candidateArea >= boardArea * 0.9
+      ) {
+        continue;
+      }
       if (!contains(candidate.rect, entry.rect)) continue;
       if (
         Math.abs(candidate.rect.x - entry.rect.x) < 0.01 &&
@@ -95,8 +104,10 @@ const flatToTree = (root) => {
       ) {
         continue;
       }
-      parentEntry = candidate;
-      parentArea = candidateArea;
+      // Entre contenedores superpuestos gana el pintado más arriba (índice mayor).
+      if (!parentEntry || candidate.index > parentEntry.index) {
+        parentEntry = candidate;
+      }
     }
     if (parentEntry) assigned.set(entry.index, parentEntry);
   }

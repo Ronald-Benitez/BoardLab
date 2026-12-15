@@ -225,12 +225,13 @@ function buildLayerTree(parent) {
   for (const entry of siblings) {
     const area = rectArea(entry.rect);
     let parentEntry = null;
-    let parentArea = Infinity;
     for (const candidate of siblings) {
       if (candidate === entry) continue;
+      if (candidate.index >= entry.index) continue;
       if (!CONTAINER_TYPES.has(candidate.node.type)) continue;
+      if (/overlay|backdrop|scrim|dim/i.test(String(candidate.node.name || ''))) continue;
       const candidateArea = rectArea(candidate.rect);
-      if (candidateArea <= area || candidateArea >= parentArea) continue;
+      if (candidateArea <= area) continue;
       if (!containsRect(candidate.rect, entry.rect)) continue;
       // Un contenedor del mismo tamaño exacto no aporta jerarquía.
       if (
@@ -241,8 +242,9 @@ function buildLayerTree(parent) {
       ) {
         continue;
       }
-      parentEntry = candidate;
-      parentArea = candidateArea;
+      if (!parentEntry || candidate.index > parentEntry.index) {
+        parentEntry = candidate;
+      }
     }
     if (parentEntry) assigned.set(entry.index, parentEntry);
   }
