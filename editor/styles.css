@@ -120,7 +120,7 @@ button { cursor: pointer; }
 .bl-layer {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   text-align: left;
   background: transparent;
@@ -129,6 +129,15 @@ button { cursor: pointer; }
   padding: 5px 8px;
   color: var(--bl-text);
 }
+.bl-layer-caret {
+  width: 12px;
+  flex: none;
+  color: var(--bl-text-muted);
+  font-size: 10px;
+  text-align: center;
+  cursor: pointer;
+}
+.bl-layer.has-children .bl-layer-label { font-weight: 600; }
 .bl-layer:hover { background: var(--bl-panel-muted); }
 .bl-layer.selected { background: color-mix(in srgb, var(--bl-accent) 22%, transparent); color: #fff; }
 .bl-layer .bl-layer-type { color: var(--bl-text-muted); font-size: 11px; }

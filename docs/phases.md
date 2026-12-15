@@ -45,6 +45,9 @@ Implementado en este corte:
 - Editor: multiselección, selección rectangular, ocultar/bloquear, renombrar,
   reordenar y pan con espacio implementados; guías entre hermanos y arrastre
   para reordenar quedan como refinamiento.
+- Capas: árbol desplegable con jerarquía real o inferida por contención para
+  tableros planos de Penpot; inspector con contenedor; deep links
+  `#/<proyecto>/<tablero>/<tema>` en el editor.
 
 ## Resultado Fase 1
 

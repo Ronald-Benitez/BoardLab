@@ -11,6 +11,8 @@ const state = {
   currentRev: 0,
   selectedId: null,
   selectedIds: [],
+  collapsed: {},
+  layerParents: {},
   nodeMeta: {},
   spaceDown: false,
   panning: null,
@@ -118,6 +120,28 @@ const setStatus = (text, kind = '') => {
   elements.status.className = `bl-status ${kind}`.trim();
 };
 
+const parseEditorHash = () => {
+  const match = location.hash.match(/^#\/([^/]+)\/([^/]+)(?:\/([^/]+))?$/);
+  if (!match) return null;
+  return {
+    projectId: decodeURIComponent(match[1]),
+    boardId: decodeURIComponent(match[2]),
+    themeId: match[3] ? decodeURIComponent(match[3]) : null,
+  };
+};
+
+const syncEditorHash = () => {
+  if (!state.projectId || !state.board) return;
+  const hash = `#/${encodeURIComponent(state.projectId)}/${encodeURIComponent(
+    state.board.id
+  )}/${encodeURIComponent(state.themeId || '')}`;
+  try {
+    history.replaceState(null, '', hash);
+  } catch {
+    location.hash = hash;
+  }
+};
+
 const flattenTokens = (tokens, prefix = '', out = {}) => {
   if (!tokens || typeof tokens !== 'object') return out;
   for (const [key, value] of Object.entries(tokens)) {
@@ -170,6 +194,70 @@ function uniqueId(prefix) {
   let index = 1;
   while (findPath(`${prefix}${index}`)) index += 1;
   return `${prefix}${index}`;
+}
+
+const rectOf = (node) => ({
+  x: node.x ?? 0,
+  y: node.y ?? 0,
+  w: node.w ?? 0,
+  h: node.h ?? 0,
+});
+
+const rectArea = (rect) => Math.max(0, rect.w) * Math.max(0, rect.h);
+
+const containsRect = (outer, inner, tolerance = 0.75) =>
+  inner.x >= outer.x - tolerance &&
+  inner.y >= outer.y - tolerance &&
+  inner.x + inner.w <= outer.x + outer.w + tolerance &&
+  inner.y + inner.h <= outer.y + outer.h + tolerance;
+
+const CONTAINER_TYPES = new Set(['rect', 'frame', 'component']);
+
+function buildLayerTree(parent) {
+  const siblings = (parent?.children || []).map((node, index) => ({
+    node,
+    index,
+    rect: rectOf(node),
+    children: [],
+  }));
+  const assigned = new Map();
+  for (const entry of siblings) {
+    const area = rectArea(entry.rect);
+    let parentEntry = null;
+    let parentArea = Infinity;
+    for (const candidate of siblings) {
+      if (candidate === entry) continue;
+      if (!CONTAINER_TYPES.has(candidate.node.type)) continue;
+      const candidateArea = rectArea(candidate.rect);
+      if (candidateArea <= area || candidateArea >= parentArea) continue;
+      if (!containsRect(candidate.rect, entry.rect)) continue;
+      // Un contenedor del mismo tamaño exacto no aporta jerarquía.
+      if (
+        Math.abs(candidate.rect.x - entry.rect.x) < 0.01 &&
+        Math.abs(candidate.rect.y - entry.rect.y) < 0.01 &&
+        Math.abs(candidate.rect.w - entry.rect.w) < 0.01 &&
+        Math.abs(candidate.rect.h - entry.rect.h) < 0.01
+      ) {
+        continue;
+      }
+      parentEntry = candidate;
+      parentArea = candidateArea;
+    }
+    if (parentEntry) assigned.set(entry.index, parentEntry);
+  }
+  const roots = [];
+  for (const entry of siblings) {
+    const parentEntry = assigned.get(entry.index);
+    if (parentEntry) parentEntry.children.push(entry);
+    else roots.push(entry);
+  }
+  for (const entry of siblings) {
+    const own = entry.node.children && entry.node.children.length > 0
+      ? buildLayerTree(entry.node)
+      : [];
+    if (own.length > 0) entry.children = [...entry.children, ...own];
+  }
+  return roots;
 }
 
 function applyTheme() {
@@ -363,17 +451,41 @@ function renderLayers() {
   const nodes = allNodes(boardRoot());
   elements.layersCount.textContent = `${nodes.length} nodo(s)`;
   const selected = new Set(state.selectedIds);
-  for (const { node, depth } of nodes) {
+  state.layerParents = {};
+
+  const renderEntry = (entry, depth, parentId = null) => {
+    const { node } = entry;
+    state.layerParents[node.id] = parentId;
     const meta = nodeMeta(node.id);
+    const hasChildren = entry.children.length > 0;
+    const collapsed = Boolean(state.collapsed[node.id]);
     const row = document.createElement('div');
     row.className = 'bl-layer-row';
+    row.dataset.parentId = entry.parentId || '';
+
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `bl-layer${selected.has(node.id) ? ' selected' : ''}${
       meta.hidden ? ' hidden' : ''
-    }${meta.locked ? ' locked' : ''}`;
+    }${meta.locked ? ' locked' : ''}${hasChildren ? ' has-children' : ''}`;
     button.dataset.layerId = node.id;
-    button.style.paddingLeft = `${8 + depth * 16}px`;
+    button.style.paddingLeft = `${6 + depth * 16}px`;
+
+    const caret = document.createElement('span');
+    caret.className = 'bl-layer-caret';
+    if (hasChildren) {
+      caret.textContent = collapsed ? '▸' : '▾';
+      caret.setAttribute('role', 'button');
+      caret.setAttribute('aria-label', collapsed ? 'Expandir capa' : 'Colapsar capa');
+      caret.addEventListener('click', (event) => {
+        event.stopPropagation();
+        state.collapsed[node.id] = !collapsed;
+        renderLayers();
+      });
+    } else {
+      caret.textContent = '·';
+    }
+
     const label = document.createElement('span');
     label.className = 'bl-layer-label';
     label.textContent = node.name || node.id;
@@ -381,7 +493,7 @@ function renderLayers() {
     const type = document.createElement('span');
     type.className = 'bl-layer-type';
     type.textContent = node.type;
-    button.append(label, type);
+    button.append(caret, label, type);
     button.addEventListener('click', (event) => {
       if (event.shiftKey) toggleSelection(node.id);
       else selectNode(node.id);
@@ -416,7 +528,16 @@ function renderLayers() {
     actions.append(eye, lock);
     row.append(button, actions);
     elements.layers.appendChild(row);
-  }
+
+    if (hasChildren && !collapsed) {
+      for (const child of entry.children) {
+        renderEntry(child, depth + 1, node.id);
+      }
+    }
+  };
+
+  const tree = buildLayerTree(boardRoot());
+  for (const entry of tree) renderEntry(entry, 0, null);
 }
 
 function colorOptions(select, current) {
@@ -531,6 +652,18 @@ function renderInspector() {
     });
   });
   elements.inspector.appendChild(field('Nombre', nameInput));
+
+  const parentId = state.layerParents?.[node.id];
+  if (parentId) {
+    const parentInfo = findPath(parentId);
+    const parentInput = document.createElement('input');
+    parentInput.type = 'text';
+    parentInput.readOnly = true;
+    parentInput.value = parentInfo
+      ? `${parentInfo.node.name || parentInfo.node.id} (${parentInfo.node.type})`
+      : parentId;
+    elements.inspector.appendChild(field('Contenedor', parentInput));
+  }
 
   const meta = nodeMeta(node.id);
   const metaRow = document.createElement('div');
@@ -1352,10 +1485,13 @@ async function loadProjects() {
     elements.canvasEmpty.textContent = 'Crea un proyecto con "boardlab project init".';
     return;
   }
+  const hash = parseEditorHash();
   const stored = localStorage.getItem('boardlab.project');
   if (!state.projectId || !state.projects.some((entry) => entry.id === state.projectId)) {
     state.projectId =
-      state.projects.find((entry) => entry.id === stored)?.id || state.projects[0].id;
+      (hash && state.projects.find((entry) => entry.id === hash.projectId)?.id) ||
+      state.projects.find((entry) => entry.id === stored)?.id ||
+      state.projects[0].id;
   }
   await loadProject(state.projectId);
 }
@@ -1373,7 +1509,8 @@ async function loadProject(projectId) {
   state.themes = themesPayload.data.themes;
   state.defaultTheme = themesPayload.data.defaultTheme;
   state.components = componentsPayload.data || {};
-  const storedTheme = localStorage.getItem('boardlab.theme');
+  const hash = parseEditorHash();
+  const storedTheme = hash?.themeId || localStorage.getItem('boardlab.theme');
   state.themeId =
     state.themes[storedTheme] ? storedTheme : state.defaultTheme;
   if (state.boards.length === 0) {
@@ -1384,7 +1521,7 @@ async function loadProject(projectId) {
     setStatus('Workspace sin tableros');
     return;
   }
-  const storedBoard = localStorage.getItem(`boardlab.board.${projectId}`);
+  const storedBoard = hash?.boardId || localStorage.getItem(`boardlab.board.${projectId}`);
   const target =
     state.boards.find((entry) => entry.id === storedBoard)?.id ||
     state.boards[0].id;
@@ -1411,6 +1548,7 @@ async function loadBoard(boardId) {
   state.history = [clone(state.board)];
   state.historyIndex = 0;
   localStorage.setItem(`boardlab.board.${state.projectId}`, boardId);
+  syncEditorHash();
   render();
   setStatus(`Cargado · rev ${state.currentRev}`);
   elements.canvasWrap.scrollTop = 0;
@@ -1498,6 +1636,7 @@ function bindEvents() {
   elements.themeSelect.addEventListener('change', (event) => {
     state.themeId = event.target.value;
     localStorage.setItem('boardlab.theme', state.themeId);
+    syncEditorHash();
     render();
   });
   elements.newBoard.addEventListener('click', () => {

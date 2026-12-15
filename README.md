@@ -170,7 +170,7 @@ defecto (o solo el tema indicado con `--theme`).
 Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 
 - Canvas con zoom (25–200 %), pan por scroll y rejilla de 8 px.
-- Capas a la izquierda; inspector a la derecha.
+- Capas a la izquierda en árbol desplegable: jerarquía real o inferida por contención geométrica en tableros planos importados; el inspector muestra el contenedor. Inspector a la derecha.
 - Arrastrar para mover; ocho handles para redimensionar; flechas 1 px (`Shift` 10 px).
 - Selección múltiple con `Shift` + click o selección rectangular en vacío; mover/duplicar/borrar en grupo.
 - Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar.
