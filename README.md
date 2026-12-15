@@ -2,13 +2,13 @@
 
 Editor y gateway de diseño **agent-first** para construir y mantener las vistas
 de una app con HTML, CSS y JavaScript puro. El workspace vive como JSON
-versionado en el proyecto; un agente lo lee, lo valida y lo modifica por CLI o
-API, y el export produce un prototipo HTML navegable con temas.
+versionado en el proyecto; un agente lo lee, lo valida y lo modifica por CLI,
+API o MCP, y el export produce un prototipo HTML navegable con temas.
 
 BoardLab es agnóstico: cada proyecto declara su nombre, páginas, temas y
-tokens. PocketTool es el primer caso de migración, no un requisito. El editor
-visual tiene canvas, capas, inspector, mover, redimensionar, editar texto y
-previsualizar temas.
+tokens. PocketTool es el primer caso de migración y consumo, no un requisito.
+El editor visual tiene canvas, capas, inspector, mover, redimensionar, editar
+texto, guías de alineación, historial de cambios propuestos y modo presentación.
 
 ## Qué problemas resuelve
 
@@ -19,44 +19,56 @@ previsualizar temas.
 - **Duplicar tableros por tema:** un tablero existe una sola vez; claro y oscuro
   son conjuntos de tokens que se aplican al render y al export.
 - **Datos de diseño dentro de la herramienta:** el workspace vive en el repo del
-  proyecto, no en BoardLab. El repo de BoardLab solo contiene código y demo.
+  proyecto; el repo de BoardLab solo contiene código y pruebas.
 - **Agentes con poco contexto:** el CLI descubre el proyecto desde la carpeta
-  actual, expone `--json` y se distribuye como `dist/` con un contrato corto.
+  actual, expone `--json`, se distribuye como `dist/` con un contrato corto y
+  ofrece MCP por stdio.
 - **Dependencias pesadas:** Node 22, HTML/CSS/JS puro, sin Docker, sin
-  framework y sin bundler. Playwright es opcional para capturas.
+  framework y sin bundler. Chromium es opcional para capturas.
 
 ## Estado actual
 
-- **Fases 0–4:** finalizadas (núcleo, componentes/tokens/interacciones,
-  API/CLI/workspace, importación Penpot y paridad con interacciones).
-- **Fase 5 — Export, inventario y retirada de Penpot:** finalizada; Penpot queda como archivo histórico y el flujo activo es JSON + BoardLab.
+- **Fases 0–5:** finalizadas (núcleo, componentes/tokens/interacciones,
+  API/CLI/workspace, importación de Penpot y paridad, export/inventario y
+  retirada de Penpot).
+- **Modo en desarrollo:** sesiones `work` con snapshot base local, foco, diff
+  actual vs propuesto y comparación lado a lado en el editor.
+- **MCP:** servidor stdio opcional con 16 herramientas.
+- **PocketTool:** 151 tableros, 6393 nodos, 1382 interacciones, 0 divergencias
+  abiertas en ledger y kit de 7 componentes reutilizables.
+- **Penpot:** retirado del flujo activo; se conserva como archivo histórico y los
+  importadores quedan como utilidad de recuperación.
 
-El detalle vive en [`docs/phases.md`](docs/phases.md).
+El detalle de fases vive en [`docs/phases.md`](docs/phases.md).
 
 ## Arquitectura
 
 ```text
 Proyecto conectado                          BoardLab (PC)
 ┌──────────────────────────────┐            ┌─────────────────────────────┐
-│ .devtools/project.json       │  manifiesto│ CLI boardlab                │
+│ .devtools/project.json       │  manifiesto│ CLI boardlab / boardlab-mcp │
 │ design/boardlab/             │◀──────────▶│ Gateway HTTP :8788          │
 │   workspace.json             │            │ Validador + renderer/export │
 │   themes/*.json              │            │ Editor visual + API :8788   │
-│   pages/**/*.board.json      │            └─────────────────────────────┘
+│   pages/**/*.board.json      │            │ MCP stdio (opcional)        │
+│   components/                │            └─────────────────────────────┘
 │ .devtools/local/boardlab/    │
 └──────────────────────────────┘
 ```
 
 - **Workspace en el proyecto:** `design/boardlab/` por defecto; se versiona en
   el Git del proyecto de diseño.
-- **Estado local:** `.devtools/local/boardlab/` (fuera de Git).
+- **Estado local:** `.devtools/local/boardlab/` (fuera de Git); incluye
+  snapshots de `work`.
 - **Índice reconstruible:** `$XDG_DATA_HOME/boardlab/projects.json` apunta a
   los proyectos; no contiene datos de diseño.
 - **Gateway local:** escucha en `127.0.0.1:8788` por defecto; sin Docker.
 - **Manifiesto compartido:** `.devtools/project.json` es el mismo que usa
   PocketDeploy; cada herramienta lee su sección y preserva la otra.
 
-## Esquema v2: un tablero, varios temas
+## Conceptos y modelo de datos
+
+### Esquema v2: un tablero, varios temas
 
 `workspace.json`:
 
@@ -112,36 +124,67 @@ Un tablero (`pages/main/home.board.json`):
 ```
 
 - `pages` agrupa flujos o secciones; **no** son temas.
-- `themes` contiene archivos de tokens; el renderer y el export aplican uno a la
-  vez con variables CSS.
-- El export genera un solo HTML con todos los temas, todos los tableros y la
-  navegación de interacciones (`navigate`, `open-overlay`, `close-overlay`,
-  `back`); no duplica tableros.
+- `themes` contiene archivos JSON de tokens (`color`, `font`, etc.). El render y
+  el export aplican un tema por vez con variables CSS; no se duplican tableros.
+- `components` registra plantillas reutilizables con props y overrides.
 - `rev` es obligatorio al guardar; un `rev` viejo devuelve `409`.
-- Nodos del MVP: `frame`, `rect`, `text`, `image`, `icon`, `line`, `component`.
+- Nodos: `frame`, `rect`, `text`, `image`, `icon`, `line`, `component`.
+- Los estilos referencian tokens (`color`, `fill`, `stroke`, `font`), nunca
+  valores sueltos.
+
+### Interacciones
+
+Cada tablero tiene `interactions` con `from` (id de nodo), `trigger: "click"`,
+`action` y `to`:
+
+| Acción | Efecto en el prototipo |
+| --- | --- |
+| `navigate` | Reemplaza el tablero actual por `to` |
+| `open-overlay` | Muestra `to` encima del actual |
+| `close-overlay` | Cierra el overlay activo |
+| `back` | Vuelve al tablero anterior del prototipo |
+
+El editor y el export usan el mismo grafo; los destinos inexistentes o
+duplicados bloquean la validación/export. El runtime de presentación soporta
+historial del navegador, overlays con foco atrapado, cierre con fondo/Escape y
+cambio de tema.
+
+### Componentes
+
+Una plantilla declara `props` (`string`, `number`, `boolean`, `token`) y un
+`root` frame con nodos. Los textos y estilos pueden usar `{{prop}}`; las
+instancias llevan `type: "component"`, `component`, `props` y `overrides`
+explícitos. El editor y el export resuelven la plantilla; el HTML exportado
+lleva `data-component` y no depende del runtime del editor.
+
+PocketTool incluye un kit de 7 plantillas en `design/boardlab/components/`:
+`button.primary`, `button.secondary`, `button.link`, `field.input`,
+`card.summary`, `badge.status` y `list.row`. Ver
+[`design/boardlab/components/README.md`](../PocketTool/design/boardlab/components/README.md)
+en el proyecto conectado.
 
 ## Requisitos e instalación
 
 - Node.js 22 o superior.
-- Nada más para usar el gateway/CLI/editor/export actual.
-- `unzip` en PATH para `import-penpot`.
+- Nada más para gateway/CLI/editor/export/MCP.
+- `unzip` en PATH para `import-penpot` (utilidad histórica).
 - Chromium/Chrome para `screenshot` (o define `BOARD_LAB_CHROMIUM`).
-- `adb` para `app-shot`.
-- Playwright/pixelmatch solo si más adelante se automatiza el diff visual.
+- `adb` para `app-shot` y captura de paridad en dispositivo.
 
 ```bash
 npm install
-npm link                 # opcional: deja `boardlab` en PATH
-npm test                 # pruebas
+npm link                 # opcional: deja `boardlab` y `boardlab-mcp` en PATH
+npm test                 # 12 pruebas
 npm run docs:audit       # auditoría documental
 npm run dist             # genera dist/boardlab/
 ```
 
-`npm run dist` copia `bin/`, `src/`, `package.json` y un `AGENTS.md` corto. Se
-ejecuta desde cualquier carpeta:
+`npm run dist` copia `bin/`, `src/`, `editor/`, `package.json`, `README.md` y
+un `AGENTS.md` corto a `dist/boardlab/`. Se ejecuta desde cualquier carpeta:
 
 ```bash
 node /ruta/a/boardlab/dist/boardlab/bin/boardlab.js --version
+node /ruta/a/boardlab/dist/boardlab/bin/boardlab-mcp.js --project mi-app
 ```
 
 `dist/` es un artefacto generado y no se versiona.
@@ -160,64 +203,79 @@ boardlab serve --port 8788
 
 `project init` crea `.devtools/project.json` (si no existe), el workspace
 `design/boardlab/workspace.json` y tokens de ejemplo para `light`/`dark` por
-defecto (o solo el tema indicado con `--theme`).
+defecto (o solo el tema indicado con `--theme`). Después abre
+`http://127.0.0.1:8788` para usar el editor.
 
-### Editor visual
+Todos los comandos aceptan `--json` para salida estable (`{ "ok": true, "data":
+... }` o `{ "ok": false, "error": { "code", "message", "detail" } }`) y
+`--project <id|ruta>` para elegir proyecto explícito.
 
-Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
-
-- Canvas con zoom (25–200 %), pan por scroll y rejilla de 8 px.
-- Capas a la izquierda en árbol desplegable: jerarquía real o inferida por contención geométrica en tableros planos importados; el inspector muestra el contenedor. Inspector a la derecha.
-- Arrastrar para mover; ocho handles para redimensionar; flechas 1 px (`Shift` 10 px).
-- Selección múltiple con `Shift` + click o selección rectangular en vacío; mover/duplicar/borrar en grupo.
-- Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar o arrastrando en la lista de capas.
-- Guías de alineación con bordes/centros del tablero y nodos hermanos; rejilla de 8 px y `Alt` para desactivar snapping.
-- Pan con espacio + arrastre o scroll; zoom con `Ctrl/Cmd + rueda`.
-- Iconos: los nodos `type: "icon"` se renderizan con la fuente MaterialIcons embebida (editor y export autocontenido); `import-penpot` y `migrate` convierten textos de Material Symbols a nodos icon.
-- Doble click en un texto para editarlo.
-- `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
-- Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
-- Autosave con debounce de 700 ms y `rev`; conflicto `409` muestra aviso y recarga.
-- Selector de tema `light`/`dark`, botón **Exportar** y **Presentar** (prototipo navegable con interacciones, historial del navegador, overlays y temas).
-- **En desarrollo**: panel de trabajo con snapshot base, foco, tableros/capas
-  cambiadas, marcas en el canvas y modal **Actual vs propuesto** lado a lado.
+## CLI: cómo usar cada comando
 
 ### Proyectos
 
 ```bash
-boardlab project init [dir]        # manifiesto + workspace mínimo
-boardlab project add <dir>         # registra un proyecto
+boardlab project init [dir] --id <id> --name "<nombre>" [--workspace design/boardlab] [--theme light]
+boardlab project add <dir>         # registra un proyecto existente
 boardlab project list              # id, nombre, ruta
 boardlab project show [id]         # proyecto activo
 boardlab project remove <id>       # quita del índice; no borra datos
 ```
 
 El proyecto activo se resuelve por `--project <id|ruta>`, luego por el
-manifiesto más cercano subiendo desde el cwd, luego por el único registrado.
+manifiesto `.devtools/project.json` más cercano subiendo desde el cwd, luego por
+el único proyecto registrado.
 
-### Tableros, temas y export
+### Tableros y temas
 
 ```bash
 boardlab boards list
 boardlab boards get home
 boardlab boards get home --json > board.json
 boardlab boards set home board.json        # exige rev actual
-boardlab export home --theme dark --out home.html
+boardlab boards set home - < board.json    # lee JSON por stdin
+boardlab themes list
 boardlab validate
-boardlab migrate                 # anida capas planas y convierte iconos
-boardlab inventory --out inventory.md
-boardlab screenshot home --theme dark --out shots/home.png
-boardlab app-shot --serial <serial> --out shots/app.png
-boardlab parity home --serial <serial> --theme dark
 ```
 
-`boards set` acepta un archivo o `-` para leer JSON por stdin. El guardado sube
-`rev` automáticamente y hace copia `.bak` antes de sobrescribir.
+- `boards set` valida antes de guardar, sube `rev` automáticamente y hace copia
+  `.bak`.
+- Para crear un tablero: `POST /api/projects/:id/boards` o botón **Nuevo
+  tablero** del editor.
+- Los temas se editan en `design/boardlab/themes/*.json` y se registran en
+  `workspace.json`; `themes list` los muestra.
 
-### Modo en desarrollo (cambios propuestos)
+### Exportar el prototipo
 
-Útil cuando un agente va a agregar o modificar vistas y hay que revisar qué
-cambió sin buscar entre muchos tableros y capas:
+```bash
+boardlab export 12-inicio --theme light --out /tmp/prototipo.html
+boardlab export 12-inicio --theme dark --out /tmp/prototipo-dark.html
+```
+
+- Genera un único HTML autocontenido con todos los tableros, todos los temas y
+  el runtime de navegación.
+- El tablero inicial es el indicado; la URL/hash usa `#/<tema>/<boardId>`.
+- Con `--out`, las imágenes referenciadas se copian a `assets/` junto al HTML
+  con nombre estable por hash; sin `--out`, se incrustan como data URI.
+- Un asset inexistente o un destino de interacción inválido bloquea el export.
+- Atajo del editor: botón **Exportar** (tema activo) y **Presentar** (navegable
+  en pestaña nueva).
+
+### Inventario
+
+```bash
+boardlab inventory --out /tmp/inventory.md
+boardlab inventory --json
+```
+
+Genera un inventario con tableros por página, tamaño, nodos, interacciones y
+`rev`, además de totales. En PocketTool está versionado en
+`design/boardlab/review/inventory.md`.
+
+### Modo en desarrollo (`work`)
+
+Sirve para que una persona revise qué está agregando o cambiando un agente sin
+buscar entre cientos de tableros y capas.
 
 ```bash
 boardlab work start --title "Propuesta de inicio" --note "Agregar banner"
@@ -225,93 +283,141 @@ boardlab work focus 12-inicio n43 --note "Nuevo banner"
 # ... el agente edita tableros ...
 boardlab work status
 boardlab work diff 12-inicio
-boardlab work stop
+boardlab work diff                 # todos los tableros cambiados
+boardlab work focus --clear
+boardlab work stop                 # limpia sesión y snapshot base
 ```
 
-El editor muestra el botón **En desarrollo**, un panel con foco, tableros y
-capas cambiadas, marcas de `nuevo`/`modificado`/`eliminado`/`antes` en el canvas
-y el modal **Actual vs propuesto**. La base se guarda en
-`.devtools/local/boardlab/work/` (fuera de Git) y no requiere Penpot. Detalle en
-[`docs/architecture/work.md`](docs/architecture/work.md).
+- `work start` toma un snapshot de **todos** los tableros actuales en
+  `.devtools/local/boardlab/work/base/` (~2.7 MB para 151 tableros) y lo compara
+  con el estado actual. `--force` reinicia la base.
+- El diff detecta tableros nuevos/eliminados, nodos nuevos/eliminados y cambios
+  `moved`, `resized`, `text`, `style`, `renamed`, `props`, `reparented`,
+  `reordered`, `type`; también título, página, tamaño, estilo raíz e
+  interacciones.
+- `focus` marca dónde está trabajando el agente aunque todavía no haya cambios.
+- `work status` incluye resumen, tableros cambiados, foco y revisiones actuales.
+- En el editor: botón **En desarrollo (N)**, panel con foco/tableros/capas,
+  marcas en canvas (`nuevo`, modificado, fantasma `antes`, eliminado y foco),
+  insignias en capas, y modal **Actual vs propuesto** lado a lado.
+- El editor refresca cada 4 s: si un agente guarda el tablero activo y no hay
+  cambios locales sucios, lo recarga y actualiza las marcas.
+- Hay una sola sesión `work` por proyecto (no por agente). Detalle en
+  [`docs/architecture/work.md`](docs/architecture/work.md).
 
-### Componentes
-
-`components/index.json` registra las plantillas:
-
-```json
-{
-  "schema": 1,
-  "items": {
-    "button.primary": { "template": "components/button.primary.json" }
-  }
-}
-```
-
-Una plantilla declara `props` (tipos `string`, `number`, `boolean`, `token`) y
-un `root` frame con nodos. Los textos y estilos pueden usar `{{prop}}` o
-`prop: "nombre"`. Una instancia:
-
-```json
-{
-  "id": "c1",
-  "type": "component",
-  "component": "button.primary",
-  "x": 24,
-  "y": 600,
-  "w": 160,
-  "h": 44,
-  "props": { "label": "Guardar" },
-  "overrides": { "label": { "text": "Guardar ahora" } }
-}
-```
-
-- El editor las renderiza y permite editar props/overrides en el inspector.
-- `+ Componente` añade una instancia; el servidor valida componente, props y
-  overrides (`VALIDATION_ERROR` si algo no existe).
-- El export resuelve la plantilla y emite HTML con `data-component`; no depende
-  del runtime del editor.
-
-### Paridad
-
-`boardlab parity <boardId>` captura el tablero con Chromium, captura la app por
-ADB (o toma `--app-image`), escala la captura al tamaño del tablero, calcula el
-porcentaje de píxeles distintos y genera:
-
-- `shots/parity/<boardId>/board.png`
-- `shots/parity/<boardId>/app.png`
-- `shots/parity/<boardId>/diff.png`
-- `shots/parity/<boardId>/report.json`
-
-Opciones: `--theme`, `--threshold` (0–1, por defecto 0.1), `--no-fit`,
-`--stretch`, `--app-crop x,y,w,h`, `--out-dir`, `--board-image`, `--app-image`. Por defecto la
-captura de la app se escala al ancho del tablero conservando proporción y se
-compara el área visible común; `--stretch` fuerza el tamaño del tablero y
-`--no-fit` compara píxeles originales. El diff usa un decoder/encoder PNG
-propio en Node, sin dependencias externas.
-
-### Importar desde Penpot (utilidad histórica)
-
-Penpot está retirado del flujo activo. Los importadores se conservan para
-recuperar snapshots o como fallback de migración:
+### Auditoría y migración
 
 ```bash
-boardlab import-penpot /ruta/pockettool.penpot --page Bright --pair-page Dark
-boardlab import-penpot snapshot.penpot --only "13 · Registros" --dry-run
-boardlab import-penpot snapshot.penpot --only "13 · Registros" --force
+boardlab audit
+boardlab audit 11-drawer
+boardlab audit --type overlapText
+boardlab audit 11-drawer --fix-occluded --dry-run
+boardlab audit 11-drawer --fix-occluded
+boardlab migrate
+boardlab migrate --dry-run
 ```
 
-- Lee el ZIP `.penpot` (requiere `unzip` en PATH).
-- Convierte los frames superiores de una página en tableros; `--page` y
-  `--pair-page` emparejan colores entre temas (por defecto `Bright`/`Dark`).
-- Convierte `text`, `rect`, `circle` y `frame`; ignora componentes Penpot no
-  soportados y añade advertencia en el resultado.
-- Genera tokens de color/fuente y los añade a los temas; no duplica tableros.
-- `--dry-run` cuenta tableros/nodos/colores sin escribir.
-- Los tableros existentes se omiten salvo `--force`.
+- `audit` detecta nodos ocultos, fuera de tablero, nombres inválidos, textos
+  vacíos, tamaño cero, duplicados y textos superpuestos.
+- `--fix-occluded` elimina nodos tapados por capas opacas; usa `--dry-run` para
+  revisar antes.
+- `migrate` anida capas planas con jerarquía por contención y convierte textos
+  de iconos a nodos `icon`.
 
-## Gateway HTTP
+### Capturas y paridad con la app
 
-Escucha en `127.0.0.1:8788` por defecto (configurable con `--port`/`--host`).
+```bash
+boardlab screenshot 13-registros --theme light --out shots/13-registros.png
+boardlab app-shot --serial e6194ac1 --out shots/app.png
+boardlab parity 13-registros --serial e6194ac1 --theme light \
+  --out-dir shots/parity/13-registros
+```
+
+- `screenshot` captura el prototipo con Chromium; `app-shot` captura la app por
+  ADB.
+- `parity` captura o usa `--app-image`/`--board-image`, alinea la captura al
+  ancho del tablero, calcula porcentaje de píxeles distintos con decoder/encoder
+  PNG propio y genera `board.png`, `app.png`, `diff.png` y `report.json`.
+- Opciones: `--threshold`, `--no-fit`, `--stretch`, `--app-crop x,y,w,h`,
+  `--out-dir`, `--app-image`, `--board-image`.
+- El ledger de divergencias de PocketTool está en
+  `design/boardlab/review/ledger.json` y el plan en
+  [`docs/plans/paridad-revision.md`](docs/plans/paridad-revision.md).
+
+### Importadores históricos (Penpot)
+
+Penpot está retirado del flujo activo; estos comandos se conservan para
+recuperar o migrar snapshots `.penpot`:
+
+```bash
+boardlab import-penpot /ruta/snapshot.penpot --page Bright --pair-page Dark
+boardlab import-penpot snapshot.penpot --only "13 · Registros" --dry-run
+boardlab import-penpot snapshot.penpot --only "13 · Registros" --force
+boardlab import-relations snapshot.penpot --page Bright --dry-run
+```
+
+- `import-penpot` requiere `unzip`; convierte frames superiores en tableros,
+  empareja temas, mapea tokens de color/fuente y omite tableros existentes
+  salvo `--force`.
+- `import-relations` importa interacciones por nombre/id de frame respetando el
+  mapeo de nodos; valida destinos y reporta nodos omitidos.
+
+### Servidor y MCP
+
+```bash
+boardlab serve --port 8788 --host 127.0.0.1
+boardlab mcp [--project id]
+boardlab-mcp [--project id]
+```
+
+- `serve` expone editor, gateway HTTP y API de todos los proyectos registrados
+  (o el proyecto activo del cwd).
+- `mcp` y `boardlab-mcp` hablan MCP JSON-RPC 2.0 por líneas en stdin/stdout; no
+  imprimen logs en stdout. Resuelven el proyecto por cwd o `--project`.
+
+## Editor visual
+
+Con `boardlab serve`, abre `http://127.0.0.1:8788`:
+
+- **Canvas:** zoom 25–200 % con botones o `Ctrl/Cmd + rueda`; pan con scroll o
+  espacio + arrastre; rejilla de 8 px.
+- **Selección:** click selecciona el nodo superior; `Shift + click` suma;
+  arrastrar en vacío dibuja selección rectangular; `Escape` limpia.
+- **Mover/redimensionar:** arrastre y ocho handles; flechas mueven 1 px
+  (`Shift` 10 px). `Alt` desactiva snapping temporalmente.
+- **Guías:** snapping a rejilla y a bordes/centros del tablero y hermanos (4 px)
+  con líneas visuales.
+- **Capas:** árbol jerárquico desplegable, contenedor en inspector, renombrar,
+  ocultar/bloquear (estado local), reordenar con Subir/Bajar o arrastrando filas.
+- **Inspector:** posición/tamaño, texto, fuente, alineación, color, fondo,
+  borde, radio, opacidad, componente (props/overrides) y acciones duplicar,
+  borrar, subir/bajar.
+- **Altas:** `+ Texto` (`T`), `+ Rect` (`R`), `+ Componente`; `Ctrl/Cmd+D`
+  duplica; `Delete` borra.
+- **Historial:** `Ctrl/Cmd+Z` deshace; `Ctrl/Cmd+Shift+Z` rehace.
+- **Guardado:** autosave con debounce de 700 ms y `rev`; conflicto `409` muestra
+  aviso y permite recargar sin sobrescribir.
+- **Temas y enlaces:** selector de tema del workspace, **Exportar**, **Presentar**
+  y deep links del editor `#/<proyecto>/<tablero>/<tema>`.
+- **En desarrollo:** cuando hay `work` activo, botón/panel para activar u
+  ocultar el modo, refrescar, ver focos/tableros/capas, seleccionar y centrar
+  una capa, alternar marcas y abrir **Actual vs propuesto**. El modal permite
+  ver base y propuesta lado a lado, resaltar cambios y saltar a la capa.
+
+## Presentación y export
+
+- **Presentar** abre el HTML autocontenido del tablero activo con el tema activo.
+- Navegación por hash `#/<tema>/<boardId>`; `history.pushState`/`popstate`
+  sincronizan atrás/adelante del navegador con tablero y tema.
+- Click en nodos con interacción: `navigate`, `open-overlay`, `close-overlay`,
+  `back`.
+- Overlays: stage clonado con tamaño propio, foco atrapado, cierre con
+  `Escape`, `close-overlay` o click en el fondo; el foco vuelve al origen.
+- Botones de tema si el workspace define más de un tema.
+- Teclado: `Enter`/`Space` activan el control enfocado.
+- El export funciona con `file://` o servidor estático y no depende de la API.
+
+## Gateway HTTP (API)
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
@@ -334,10 +440,7 @@ Escucha en `127.0.0.1:8788` por defecto (configurable con `--port`/`--host`).
 | `GET` | `/api/projects/:id/work/diff?board=` | Diff actual vs base |
 | `GET` | `/api/projects/:id/work/base/:boardId` | Tablero base congelado |
 
-Respuestas: `{ "ok": true, "data": ... }` o
-`{ "ok": false, "error": { "code", "message", "detail" } }`.
-
-Ejemplo de actualización por API:
+Ejemplo:
 
 ```bash
 curl -s -X PUT http://127.0.0.1:8788/api/projects/mi-app/boards/home \
@@ -345,18 +448,13 @@ curl -s -X PUT http://127.0.0.1:8788/api/projects/mi-app/boards/home \
   -d @board.json
 ```
 
+Comportamiento concurrente: un agente por proyecto o tableros distintos; cada
+tablero usa `rev` optimista y devuelve `409 REV_CONFLICT` si otro agente guardó
+antes. El modo `work` es único por proyecto.
+
 ## MCP (opcional)
 
-BoardLab incluye un servidor MCP por stdio sin dependencias, envoltorio de las
-mismas operaciones del CLI/API:
-
-```bash
-boardlab mcp
-# o el alias
-boardlab-mcp --project mi-app
-```
-
-Configuración típica del cliente MCP:
+Servidor stdio JSON-RPC 2.0 sin dependencias. Configuración típica del cliente:
 
 ```json
 {
@@ -365,22 +463,35 @@ Configuración típica del cliente MCP:
 }
 ```
 
-Herramientas: `list_boards`, `get_board`, `create_board`, `add_node`,
-`update_node`, `delete_node`, `set_interactions`, `validate`, `export`,
-`screenshot`, `inventory`, `work_start`, `work_status`, `work_diff`,
-`work_focus`, `work_stop`. El proceso habla JSON-RPC 2.0 por líneas en
-stdin/stdout y no mezcla logs en stdout.
+También funciona `boardlab-mcp` o el flag global `--project <id|ruta>`.
+
+Herramientas disponibles:
+
+- **Tableros:** `list_boards`, `get_board`, `create_board`.
+- **Nodos:** `add_node`, `update_node`, `delete_node`.
+- **Interacciones y validación:** `set_interactions`, `validate`.
+- **Salida:** `export` (con `out` opcional e `includeHtml`), `screenshot`,
+  `inventory`.
+- **Trabajo en curso:** `work_start`, `work_status`, `work_diff`,
+  `work_focus`, `work_stop`.
+
+`tools/call` devuelve `content: [{ type: "text", text: JSON }]`; los errores de
+herramienta usan `isError: true` con código estable. Protocolo soportado:
+`initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`,
+`prompts/list`.
 
 ## Uso por agentes
 
 - Abre el agente en la carpeta del proyecto de diseño; `boardlab` descubre el
   manifiesto sin leer el repo de BoardLab.
-- Usa `--json` para respuestas estables.
-- `dist/boardlab/AGENTS.md` resume comandos, endpoints, errores y reglas de
-  datos.
-- Guarda siempre con el `rev` leído; ante `REV_CONFLICT`, vuelve a leer antes
-  de reintentar.
+- Usa `--json` en CLI o MCP para respuestas estables.
+- `dist/boardlab/AGENTS.md` resume comandos, endpoints, errores y reglas.
+- Guarda siempre con el `rev` leído; ante `REV_CONFLICT`, relee antes de
+  reintentar.
+- Para propuestas revisables: `work start` → `work focus` → editar → `work
+  status`/`diff`; la persona revisa en **En desarrollo**.
 - No dupliques tableros para temas: cambia tokens o exporta con `--theme`.
+- No inventes campos de producto: el código de la app manda.
 
 ## Datos y Git
 
@@ -388,8 +499,10 @@ stdin/stdout y no mezcla logs en stdout.
 | --- | --- | --- |
 | Manifiesto del proyecto | `<proyecto>/.devtools/project.json` | Sí, del proyecto |
 | Workspace y tokens | `<proyecto>/design/boardlab/` | Sí, del proyecto |
+| Componentes | `<proyecto>/design/boardlab/components/` | Sí, del proyecto |
 | Assets | `<proyecto>/design/boardlab/assets/` | Sí, del proyecto |
-| Estado local | `<proyecto>/.devtools/local/boardlab/` | No |
+| Ledger/inventario | `<proyecto>/design/boardlab/review/` | Sí, del proyecto |
+| Estado local (`work`) | `<proyecto>/.devtools/local/boardlab/` | No |
 | Índice de proyectos | `$XDG_DATA_HOME/boardlab/projects.json` | No |
 | Config del gateway | `$XDG_CONFIG_HOME/boardlab/config.json` | No |
 
@@ -397,10 +510,10 @@ BoardLab no guarda datos de proyectos reales en su propio repositorio.
 
 ## Penpot como archivo histórico
 
-El flujo activo ya no depende de Penpot: el workspace JSON, el editor, el export
-y las interacciones viven en BoardLab. El snapshot `.penpot` se conserva como
-archivo y los importadores permiten recuperar o migrar snapshots históricos; el
-detalle quedó en
+El flujo activo ya no depende de Penpot: el workspace JSON, el editor, el
+export, los componentes y las interacciones viven en BoardLab. El snapshot
+`.penpot` se conserva como archivo y los importadores permiten recuperar o
+migrar snapshots históricos; el detalle quedó en
 [`docs/legacy/fase-04-migracion-penpot.md`](docs/legacy/fase-04-migracion-penpot.md).
 
 ## Documentación
@@ -414,9 +527,8 @@ detalle quedó en
 - [Interacciones y export](docs/architecture/runtime.md)
 - [Modo en desarrollo y diff propuesto](docs/architecture/work.md)
 - [API y CLI para agentes](docs/architecture/agent-api.md)
-- [Migración histórica desde Penpot](docs/legacy/fase-04-migracion-penpot.md)
 - [Paridad visual](docs/architecture/parity.md)
-- [Plan de la Fase 1](docs/plans/fase-01-nucleo-editor.md)
+- [Migración histórica desde Penpot](docs/legacy/fase-04-migracion-penpot.md)
 - [Plan de revisión de paridad](docs/plans/paridad-revision.md)
 - [Histórico](docs/legacy/README.md)
 
@@ -427,6 +539,7 @@ npm test
 npm run docs:audit
 npm run dist
 node dist/boardlab/bin/boardlab.js --version
+node dist/boardlab/bin/boardlab-mcp.js --project <id>
 ```
 
 ## Relación con otros proyectos
@@ -434,4 +547,5 @@ node dist/boardlab/bin/boardlab.js --version
 BoardLab es independiente y agnóstico. PocketTool es el primer consumidor y
 caso de migración, no un requisito. Comparte con PocketDeploy el manifiesto
 `.devtools/project.json` para que un agente abra un solo contexto de proyecto,
-pero cada gateway y cada conjunto de datos son independientes.
+pero cada gateway y cada conjunto de datos son independientes. BoardLab queda
+cerrado como herramienta; PocketDeploy continúa como siguiente proyecto.
