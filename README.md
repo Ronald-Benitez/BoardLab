@@ -29,7 +29,7 @@ previsualizar temas.
 
 - **Fases 0–4:** finalizadas (núcleo, componentes/tokens/interacciones,
   API/CLI/workspace, importación Penpot y paridad con interacciones).
-- **Fase 5 — Export, inventario y retirada de Penpot:** siguiente fase.
+- **Fase 5 — Export, inventario y retirada de Penpot:** finalizada; Penpot queda como archivo histórico y el flujo activo es JSON + BoardLab.
 
 El detalle vive en [`docs/phases.md`](docs/phases.md).
 
@@ -289,7 +289,10 @@ compara el área visible común; `--stretch` fuerza el tamaño del tablero y
 `--no-fit` compara píxeles originales. El diff usa un decoder/encoder PNG
 propio en Node, sin dependencias externas.
 
-### Importar desde Penpot
+### Importar desde Penpot (utilidad histórica)
+
+Penpot está retirado del flujo activo. Los importadores se conservan para
+recuperar snapshots o como fallback de migración:
 
 ```bash
 boardlab import-penpot /ruta/pockettool.penpot --page Bright --pair-page Dark
@@ -342,6 +345,32 @@ curl -s -X PUT http://127.0.0.1:8788/api/projects/mi-app/boards/home \
   -d @board.json
 ```
 
+## MCP (opcional)
+
+BoardLab incluye un servidor MCP por stdio sin dependencias, envoltorio de las
+mismas operaciones del CLI/API:
+
+```bash
+boardlab mcp
+# o el alias
+boardlab-mcp --project mi-app
+```
+
+Configuración típica del cliente MCP:
+
+```json
+{
+  "command": "node",
+  "args": ["/ruta/a/boardlab/dist/boardlab/bin/boardlab.js", "mcp"]
+}
+```
+
+Herramientas: `list_boards`, `get_board`, `create_board`, `add_node`,
+`update_node`, `delete_node`, `set_interactions`, `validate`, `export`,
+`screenshot`, `inventory`, `work_start`, `work_status`, `work_diff`,
+`work_focus`, `work_stop`. El proceso habla JSON-RPC 2.0 por líneas en
+stdin/stdout y no mezcla logs en stdout.
+
 ## Uso por agentes
 
 - Abre el agente en la carpeta del proyecto de diseño; `boardlab` descubre el
@@ -366,12 +395,13 @@ curl -s -X PUT http://127.0.0.1:8788/api/projects/mi-app/boards/home \
 
 BoardLab no guarda datos de proyectos reales en su propio repositorio.
 
-## Migración desde Penpot
+## Penpot como archivo histórico
 
-El snapshot `.penpot` se importa por bloques: se conserva el archivo, se mapean
-tipos y tokens y se valida por capturas. El primer caso de referencia es
-PocketTool, pero cualquier proyecto puede aportar su snapshot. Los detalles
-están en [`docs/architecture/migration.md`](docs/architecture/migration.md).
+El flujo activo ya no depende de Penpot: el workspace JSON, el editor, el export
+y las interacciones viven en BoardLab. El snapshot `.penpot` se conserva como
+archivo y los importadores permiten recuperar o migrar snapshots históricos; el
+detalle quedó en
+[`docs/legacy/fase-04-migracion-penpot.md`](docs/legacy/fase-04-migracion-penpot.md).
 
 ## Documentación
 
@@ -384,7 +414,7 @@ están en [`docs/architecture/migration.md`](docs/architecture/migration.md).
 - [Interacciones y export](docs/architecture/runtime.md)
 - [Modo en desarrollo y diff propuesto](docs/architecture/work.md)
 - [API y CLI para agentes](docs/architecture/agent-api.md)
-- [Migración desde Penpot](docs/architecture/migration.md)
+- [Migración histórica desde Penpot](docs/legacy/fase-04-migracion-penpot.md)
 - [Paridad visual](docs/architecture/parity.md)
 - [Plan de la Fase 1](docs/plans/fase-01-nucleo-editor.md)
 - [Plan de revisión de paridad](docs/plans/paridad-revision.md)

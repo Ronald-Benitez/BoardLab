@@ -25,8 +25,9 @@ El estado vigente, la fase activa y el histórico viven en
 | Canvas, edición, undo/redo y autosave | `docs/architecture/editor.md` | `boardlab-editor` |
 | Tokens, componentes e instancias | `docs/architecture/components.md` | `boardlab-schema` |
 | Interacciones, preview y export | `docs/architecture/runtime.md` | `boardlab-editor` |
+| Cambios propuestos y modo work | `docs/architecture/work.md` | `boardlab-editor` |
 | API, CLI y MCP para agentes | `docs/architecture/agent-api.md` | `boardlab-agent` |
-| Importar Penpot y migrar tableros | `docs/architecture/migration.md` | `boardlab-parity` |
+| Importar Penpot (archivo histórico) | `docs/legacy/fase-04-migracion-penpot.md` | `boardlab-parity` |
 | Paridad visual app ↔ prototipo | `docs/architecture/parity.md` | `boardlab-parity` |
 | Diseño de la UI del editor | `docs/design/AGENTS.md`, `docs/design/overview.md` | `boardlab-editor` |
 | Verificación y cierre | `docs/README.md` | `/verificar`, `/cerrar-fase` |

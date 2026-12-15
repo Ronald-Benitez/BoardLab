@@ -41,8 +41,6 @@ duplicar reglas ni crear archivos gigantes.
   navegación, overlays y export HTML.
 - [`architecture/agent-api.md`](architecture/agent-api.md): API HTTP, CLI, MCP
   futuro, validación, concurrencia y ejemplos.
-- [`architecture/migration.md`](architecture/migration.md): estructura del
-  `.penpot`, mapeo, spike y fallback.
 - [`architecture/parity.md`](architecture/parity.md): capturas, diff visual,
   umbrales y reportes.
 - [`architecture/work.md`](architecture/work.md): modo en desarrollo, snapshot
@@ -56,8 +54,9 @@ duplicar reglas ni crear archivos gigantes.
 - [`plans/paridad-revision.md`](plans/paridad-revision.md): plan de revisión de
   paridad vista por vista y modal por modal, auditoría de componentes extra y
   ledger de divergencias.
-- [`legacy/README.md`](legacy/README.md): índice del archivo histórico; reglas
-  en [`legacy/AGENTS.md`](legacy/AGENTS.md).
+- [`legacy/README.md`](legacy/README.md): índice del archivo histórico (incluye
+  la migración retirada de Penpot); reglas en
+  [`legacy/AGENTS.md`](legacy/AGENTS.md).
 
 ### Contexto para agentes
 

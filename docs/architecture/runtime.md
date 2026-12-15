@@ -79,9 +79,12 @@ Assets · Accesibilidad · Validación.
 
 ## Assets
 
-- Las imágenes se copian a `assets/` con un nombre estable.
-- El JSON referencia rutas relativas al workspace.
-- El export reescribe las rutas a `assets/...`.
+- El JSON referencia rutas relativas al workspace; un asset inexistente
+  bloquea el export.
+- Al exportar a archivo (`--out`), las imágenes se copian a `assets/` con nombre
+  estable por hash y el HTML reescribe las rutas a `assets/...`.
+- Sin archivo de salida (gateway o MCP), las imágenes se incrustan como data
+  URI para que el HTML siga siendo autocontenido.
 - No se incrustan binarios en el JSON.
 - Los iconos usan Material Symbols con la fuente incluida localmente o un SVG.
 

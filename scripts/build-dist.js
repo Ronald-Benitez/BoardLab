@@ -56,6 +56,7 @@ boardlab export <boardId> --theme dark --out board.html
 boardlab work start --title "Propuesta"   # snapshot base local
 boardlab work focus <boardId> [nodeId]    # marcar foco de revision
 boardlab work status | diff [boardId] | stop
+boardlab mcp                 # servidor MCP por stdio (o boardlab-mcp)
 boardlab serve --port 8788
 \`\`\`
 
@@ -71,6 +72,14 @@ Escucha en \`127.0.0.1:8788\` por defecto. Sin Docker.
 - \`GET /api/projects/:id/export/:boardId?theme=dark\`
 - \`GET /api/projects/:id/work\` · \`POST /work/start|stop|focus\`
 - \`GET /api/projects/:id/work/diff?board=\` · \`GET /work/base/:boardId\`
+
+## MCP
+
+\`boardlab mcp\` (o \`boardlab-mcp\`) expone por stdio:
+\`list_boards\`, \`get_board\`, \`create_board\`, \`add_node\`, \`update_node\`,
+\`delete_node\`, \`set_interactions\`, \`validate\`, \`export\`, \`screenshot\`,
+\`inventory\`, \`work_start\`, \`work_status\`, \`work_diff\`, \`work_focus\`,
+\`work_stop\`. Respeta \`cwd\` y \`--project\`; stdout es solo JSON-RPC.
 
 ## Reglas
 

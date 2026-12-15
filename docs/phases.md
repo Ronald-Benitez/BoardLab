@@ -4,7 +4,7 @@
 histórico de BoardLab.
 **Resumen:** estado de las fases, fase activa y enlaces al plan y a la
 arquitectura. Las reglas no viven aquí.
-**Secciones:** Estado · Fase activa · Resultado Fase 4 · Resultado Fase 1 ·
+**Secciones:** Estado · Fase activa · Resultado Fase 5 · Resultado Fase 4 · Resultado Fase 1 ·
 Resultados Fase 0/0.1 · Resumen histórico · Decisiones.
 
 **Última actualización:** 2026-12-14
@@ -19,22 +19,36 @@ Resultados Fase 0/0.1 · Resumen histórico · Decisiones.
 | Fase 2 — Componentes, tokens e interacciones | ✅ Finalizada | 2026-12-14 |
 | Fase 3 — API/CLI para agentes y workspace real | ✅ Finalizada | 2026-12-14 |
 | Fase 4 — Importación de Penpot y paridad | ✅ Finalizada | 2026-12-14 |
-| Fase 5 — Export, inventario y retirada de Penpot | ⏳ Planificada | — |
+| Fase 5 — Export, inventario y retirada de Penpot | ✅ Finalizada | 2026-12-14 |
 
 ## Fase activa
 
-No hay fase activa. La siguiente es la Fase 5 — Export, inventario y retirada
-de Penpot.
+No hay fase activa. BoardLab queda cerrado; el siguiente proyecto es
+PocketDeploy.
+
+## Resultado Fase 5
+
+- Export: assets validados; con `--out` se copian a `assets/` por hash y sin
+  archivo se incrustan como data URI.
+- Inventario final PocketTool: 151 tableros, 6393 nodos, 1382 interacciones;
+  export de control y `validate` en verde.
+- Penpot retirado del flujo activo: migración en
+  `docs/legacy/fase-04-migracion-penpot.md`; importadores como utilidad
+  histórica.
+- MCP stdio (`boardlab mcp` / `boardlab-mcp`): 16 herramientas de tableros,
+  nodos, validación, export, screenshot, inventario y `work`.
+- Kit PocketTool: 7 plantillas (`button.*`, `field.input`, `card.summary`,
+  `badge.status`, `list.row`) con props/overrides.
+- Verificación: 12 pruebas, `docs:audit` y `dist` en verde.
 
 ## Resultado Fase 4
 
-- `import-penpot` con emparejamiento de temas Bright/Dark, tokens de color y
-  fuente, filtros `--only`/`--dry-run`/`--force` y validación previa.
-- Migración real de PocketTool: 148 tableros migrados (151 actuales con drawer
-  expandido y Evolución), jerarquía real e iconos `type: "icon"`.
+- `import-penpot` empareja Bright/Dark, tokens y fuentes, con filtros y
+  validación previa. Migración real de PocketTool: 148 tableros migrados (151
+  actuales), jerarquía real e iconos `type: "icon"`.
 - `inventory` (Markdown/JSON), `screenshot` con Chromium y `app-shot` por ADB.
-- Componentes: plantillas en `components/index.json`, props tipadas, overrides,
-  instancias en editor/export y alta desde el editor (`+ Componente`).
+- Componentes: plantillas, props tipadas, overrides, instancias en editor/export
+  y alta desde el editor (`+ Componente`).
 - Interacciones: 1382 relaciones en 143 tableros (663 `navigate`, 495
   `open-overlay`, 224 `close-overlay`) importadas y validadas (destinos,
   duplicados, triggers). Subsecciones internas validadas: drawer expandido,
@@ -68,9 +82,6 @@ de Penpot.
 - Manifiesto compartido `.devtools/project.json` y estado local fuera de Git.
 - `npm run dist` genera `dist/boardlab/` con contrato corto para agentes.
 - Verificación: 3 pruebas, `docs:audit` y smoke de gateway/editor.
-- Deuda de la fase: selección rectangular y multiselección, ocultar/bloquear
-  capas, reordenar capas por arrastre, pan con espacio y guías entre hermanos
-  quedan para iteraciones posteriores; el flujo principal ya es usable.
 
 ## Resultado Fase 0
 

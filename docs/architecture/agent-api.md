@@ -4,7 +4,7 @@
 la API o automatizar la creación de tableros.
 **Resumen:** la API HTTP y la CLI son la interfaz principal de BoardLab. El
 agente lee y escribe el workspace por operaciones pequeñas, validadas y con
-revisión. MCP es un envoltorio futuro, no una segunda verdad.
+revisión. MCP es un envoltorio stdio de las mismas operaciones, no una segunda verdad.
 **Secciones:** Principios · Endpoints · Operaciones · CLI · Concurrencia ·
 Errores · Autenticación · Flujos · MCP.
 
@@ -63,11 +63,12 @@ boardlab themes list
 boardlab export home --theme dark --out home.html
 boardlab work start --title "Propuesta"
 boardlab work status | diff [boardId] | focus <board> [node] | stop
+boardlab mcp [--project id]
 boardlab serve [--port 8788] [--project id]
 ```
 
 - `--json` en todos los comandos.
-- `serve` es el único comando de larga duración.
+- `serve` y `mcp` son comandos de larga duración.
 - El proyecto se resuelve por `--project`, manifiesto cercano al cwd o único
   registrado.
 - `work` mantiene el estado en `.devtools/local/boardlab/work/` y expone
@@ -127,8 +128,15 @@ boardlab serve [--port 8788] [--project id]
 
 ## MCP
 
-- Envoltorio de la API/CLI, no una implementación paralela.
-- Herramientas previstas: `list_boards`, `get_board`, `create_board`,
-  `add_node`, `update_node`, `set_interactions`, `validate`, `export`,
-  `screenshot`, `inventory`.
-- Se añade cuando la API esté estable y probada.
+- Servidor stdio JSON-RPC 2.0 sin dependencias: `boardlab mcp` o
+  `boardlab-mcp` (también `node dist/boardlab/bin/boardlab.js mcp`).
+- Resuelve el proyecto como el resto del CLI (`cwd`, `--project`); habla por
+  líneas JSON en stdin/stdout y no imprime logs en stdout.
+- Herramientas: `list_boards`, `get_board`, `create_board`, `add_node`,
+  `update_node`, `delete_node`, `set_interactions`, `validate`, `export`,
+  `screenshot`, `inventory`, `work_start`, `work_status`, `work_diff`,
+  `work_focus`, `work_stop`.
+- Las escrituras usan la misma validación y `rev` que la API; los errores de
+  herramienta vuelven con `isError: true` y código estable.
+- Configuración típica de cliente MCP:
+  `{ "command": "node", "args": ["/ruta/boardlab/dist/boardlab/bin/boardlab.js", "mcp"] }`.

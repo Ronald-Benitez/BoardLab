@@ -12,6 +12,7 @@
     "node": ">=22"
   },
   "bin": {
-    "boardlab": "bin/boardlab.js"
+    "boardlab": "bin/boardlab.js",
+    "boardlab-mcp": "bin/boardlab-mcp.js"
   }
 }

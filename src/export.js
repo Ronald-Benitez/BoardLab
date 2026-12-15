@@ -2,8 +2,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
-const { BoardLabError } = require('./util');
+const { BoardLabError, ensureDir } = require('./util');
 const workspaceModule = require('./workspace');
 const { resolveComponentNode } = require('./components');
 
@@ -90,7 +91,7 @@ const interactionAttributes = (node, interactionsByFrom) => {
   )}" tabindex="0" role="button"`;
 };
 
-const renderNode = (node, interactionsByFrom = new Map(), components = {}) => {
+const renderNode = (node, interactionsByFrom = new Map(), components = {}, assets = new Map()) => {
   const isComponent = node.type === 'component';
   const effective = isComponent ? { ...resolveComponentNode(node, components), type: 'frame' } : node;
   const style = [
@@ -115,8 +116,10 @@ const renderNode = (node, interactionsByFrom = new Map(), components = {}) => {
     )}</div>`;
   }
   if (type === 'image') {
+    const rawSrc = effective.src || node.src || '';
+    const src = assets.get(rawSrc) || rawSrc;
     return `<img data-node="${escapeHtml(node.id)}" class="node image" style="${style}"${attrs} src="${escapeHtml(
-      effective.src || ''
+      src
     )}" alt="${escapeHtml(effective.alt || '')}" />`;
   }
   if (type === 'icon') {
@@ -129,7 +132,7 @@ const renderNode = (node, interactionsByFrom = new Map(), components = {}) => {
   }
   if (type === 'frame' || type === 'component') {
     const children = (effective.children || [])
-      .map((child) => renderNode(child, interactionsByFrom, components))
+      .map((child) => renderNode(child, interactionsByFrom, components, assets))
       .join('\n');
     return `<div data-node="${escapeHtml(node.id)}" class="node ${type}" style="${style}"${attrs}>${children}</div>`;
   }
@@ -356,6 +359,60 @@ const runtimeScript = (startId, defaultTheme) => `<script>
 })();
 </script>`;
 
+const ASSET_MIME = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+};
+
+const collectImageSources = (node, out = new Set()) => {
+  if (!node || typeof node !== 'object') return out;
+  if (node.type === 'image' && typeof node.src === 'string') out.add(node.src);
+  for (const child of node.children || []) collectImageSources(child, out);
+  return out;
+};
+
+const prepareAssets = (projectInfo, boards, loaded, options) => {
+  const sources = new Set();
+  for (const entry of boards) collectImageSources(entry.board.root, sources);
+  for (const template of Object.values(loaded.components || {})) {
+    collectImageSources(template.root, sources);
+  }
+  const map = new Map();
+  if (sources.size === 0) return map;
+  const outFile = options.outFile ? path.resolve(options.outFile) : null;
+  const assetsDir = outFile ? path.join(path.dirname(outFile), 'assets') : null;
+  for (const src of sources) {
+    if (!src || src.startsWith('data:') || /^https?:\/\//i.test(src)) {
+      continue;
+    }
+    const file = path.resolve(projectInfo.workspace, src);
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      throw new BoardLabError(
+        'VALIDATION_ERROR',
+        `Asset inexistente: ${src}`,
+        { detail: 'assets' }
+      );
+    }
+    const content = fs.readFileSync(file);
+    const extension = path.extname(file).toLowerCase() || '.bin';
+    if (assetsDir) {
+      const hash = crypto.createHash('sha1').update(content).digest('hex').slice(0, 10);
+      const name = `${hash}${extension}`;
+      ensureDir(assetsDir);
+      fs.writeFileSync(path.join(assetsDir, name), content);
+      map.set(src, `assets/${name}`);
+    } else {
+      const mime = ASSET_MIME[extension] || 'application/octet-stream';
+      map.set(src, `data:${mime};base64,${content.toString('base64')}`);
+    }
+  }
+  return map;
+};
+
 const exportProject = (projectInfo, options = {}) => {
   const loaded = workspaceModule.loadWorkspace(projectInfo);
   const { workspace, themes, boards } = loaded;
@@ -376,6 +433,8 @@ const exportProject = (projectInfo, options = {}) => {
     throw new BoardLabError('BOARD_NOT_FOUND', `No existe el tablero ${startId}.`);
   }
 
+  const assets = prepareAssets(projectInfo, boards, loaded, options);
+
   if (options.bare) {
     const entry = boards.find((item) => item.board.id === startId);
     const board = entry.board;
@@ -395,7 +454,7 @@ html, body { margin: 0; padding: 0; width: ${board.size.w}px; height: ${board.si
 </head>
 <body>
 <div class="stage" data-board="${escapeHtml(board.id)}">
-${renderNode(board.root, interactions, loaded.components)}
+${renderNode(board.root, interactions, loaded.components, assets)}
 </div>
 </body>
 </html>
@@ -408,7 +467,7 @@ ${renderNode(board.root, interactions, loaded.components)}
       const interactions = interactionsMap(board);
       return `<div class="board-page" data-board-page data-board-id="${escapeHtml(board.id)}" hidden>
   <div class="stage" style="width:${board.size.w}px;height:${board.size.h}px">
-${renderNode(board.root, interactions, loaded.components)}
+${renderNode(board.root, interactions, loaded.components, assets)}
   </div>
 </div>`;
     })
@@ -476,4 +535,5 @@ module.exports = {
   renderNode,
   flattenTokens,
   validateInteractions,
+  prepareAssets,
 };

@@ -17,6 +17,7 @@ const { compareImages } = require('../src/parity');
 const { migrateBoardData } = require('../src/migrate');
 const { auditBoard, removeNodes } = require('../src/audit');
 const work = require('../src/work');
+const { createMcpHandler, toolDefs } = require('../src/mcp');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -325,6 +326,68 @@ test('boardlab: modo en desarrollo guarda base, foco, diff y API', async () => {
   fs.rmSync(info.root, { recursive: true, force: true });
 });
 
+test('boardlab: MCP por stdio expone herramientas del workspace', async () => {
+  const { info } = makeProject();
+  const handler = createMcpHandler(info);
+  let response = await handler.handle({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2024-11-05' },
+  });
+  assert.equal(response.result.serverInfo.name, 'boardlab');
+  assert.ok(response.result.capabilities.tools);
+
+  response = await handler.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  const names = response.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes('get_board'));
+  assert.ok(names.includes('add_node'));
+  assert.ok(names.includes('work_status'));
+  assert.equal(response.result.tools.length, toolDefs.length);
+
+  const call = async (id, name, args = {}) => {
+    const result = await handler.handle({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    });
+    return { ...result.result, data: JSON.parse(result.result.content[0].text) };
+  };
+
+  let callResult = await call(3, 'validate');
+  assert.equal(callResult.isError, false);
+  assert.equal(callResult.data.valid, true);
+
+  callResult = await call(4, 'add_node', {
+    boardId: 'home',
+    node: { id: 'box', type: 'rect', x: 10, y: 20, w: 30, h: 40, style: { fill: 'surface' } },
+  });
+  assert.equal(callResult.data.nodeId, 'box');
+  callResult = await call(5, 'update_node', {
+    boardId: 'home',
+    nodeId: 'box',
+    patch: { x: 15 },
+  });
+  assert.equal(callResult.data.rev, 3);
+  callResult = await call(6, 'set_interactions', {
+    boardId: 'home',
+    interactions: [{ from: 'title', trigger: 'click', action: 'navigate', to: 'home' }],
+  });
+  assert.equal(callResult.data.interactions, 1);
+  callResult = await call(7, 'get_board', { boardId: 'home' });
+  assert.equal(callResult.data.root.children.find((node) => node.id === 'box').x, 15);
+  callResult = await call(8, 'export', { boardId: 'home', includeHtml: true });
+  assert.match(callResult.data.html, /data-interaction="navigate"/);
+  callResult = await call(9, 'work_start', { title: 'MCP work' });
+  assert.equal(callResult.data.active, true);
+  callResult = await call(10, 'work_status');
+  assert.equal(callResult.data.summary.boards, 0);
+  callResult = await call(11, 'nope');
+  assert.equal(callResult.isError, true);
+  fs.rmSync(info.root, { recursive: true, force: true });
+});
+
 test('boardlab: PNG y diff de paridad sin dependencias', () => {
   const width = 2;
   const height = 2;
@@ -416,6 +479,55 @@ test('boardlab: auditoria detecta nodos ocultos y los puede eliminar', () => {
   const removed = removeNodes(board.root, new Set(['t1']));
   assert.equal(removed, 1);
   assert.equal(auditBoard(board).summary.occluded, 0);
+});
+
+test('boardlab: exporta assets relativos a carpeta o inline y valida faltantes', () => {
+  const { info } = makeProject();
+  const assetsDir = path.join(info.workspace, 'assets');
+  fs.mkdirSync(assetsDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(assetsDir, 'logo.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>'
+  );
+  const current = workspace.getBoard(info, 'home').board;
+  workspace.saveBoard(
+    info,
+    {
+      ...current,
+      root: {
+        ...current.root,
+        children: [
+          ...current.root.children,
+          { id: 'img', type: 'image', x: 24, y: 200, w: 40, h: 40, src: 'assets/logo.svg' },
+        ],
+      },
+    },
+    current.rev
+  );
+  const out = path.join(info.root, 'export', 'index.html');
+  const html = exportBoard(info, 'home', { outFile: out });
+  const match = html.match(/src="(assets\/[a-f0-9]+\.svg)"/);
+  assert.ok(match);
+  assert.ok(fs.existsSync(path.join(path.dirname(out), match[1])));
+  const inline = exportBoard(info, 'home');
+  assert.match(inline, /src="data:image\/svg\+xml;base64,/);
+  const withBroken = workspace.getBoard(info, 'home').board;
+  workspace.saveBoard(
+    info,
+    {
+      ...withBroken,
+      root: {
+        ...withBroken.root,
+        children: [
+          ...withBroken.root.children,
+          { id: 'bad', type: 'image', x: 0, y: 0, w: 10, h: 10, src: 'assets/missing.png' },
+        ],
+      },
+    },
+    withBroken.rev
+  );
+  assert.throws(() => exportBoard(info, 'home'), (error) => error.code === 'VALIDATION_ERROR');
+  fs.rmSync(info.root, { recursive: true, force: true });
 });
 
 test('boardlab: gateway expone proyectos, tableros y export', async () => {

@@ -35,10 +35,11 @@ que una persona pueda ajustar lo que haga falta. PocketTool es el primer caso.
 | Editor | Canvas, capas, inspector, transformaciones y undo/redo |
 | Runtime | Preview, navegación y overlays |
 | Exportador | HTML/CSS/JS estático + PNG |
-| CLI | `serve`, `validate`, `export`, `inventory`, `screenshot`, `work` |
-| Importador Penpot | Convierte el snapshot `.penpot` al esquema nuevo |
+| CLI | `serve`, `mcp`, `validate`, `export`, `inventory`, `screenshot`, `work` |
+| Importador histórico | Convierte un snapshot `.penpot` (retirado del flujo activo) |
 | Paridad | Capturas del prototipo y de la app + diff |
 | Trabajo en curso | Snapshot base local, diff actual vs propuesto y foco |
+| MCP | Servidor stdio con herramientas de tableros, validación, export y work |
 
 ## Flujo
 

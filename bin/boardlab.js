@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const readline = require('node:readline');
 
 const PACKAGE = require('../package.json');
 const { BoardLabError, ensureDir, readJson, writeJsonAtomic } = require('../src/util');
@@ -31,6 +32,7 @@ const { migrateWorkspace } = require('../src/migrate');
 const { auditWorkspace, fixOccluded } = require('../src/audit');
 const { startServer } = require('../src/server');
 const workModule = require('../src/work');
+const { createMcpHandler } = require('../src/mcp');
 
 const parseGlobal = (argv) => {
   const rest = [];
@@ -150,6 +152,7 @@ Comandos:
   migrate                   Anida capas y convierte iconos en los tableros
   audit [boardId]           Detecta nodos extra: ocultos, fuera de tablero, etc.
   work start|status|diff|focus|stop  Sesion en desarrollo y diff actual vs base
+  mcp                       Servidor MCP por stdio para agentes
   serve                     Levanta el gateway
   version                   Versión
 
@@ -355,8 +358,8 @@ const cmdExport = (args, global) => {
   const { options, positional } = parse(args, { values: ['theme', 'out'] });
   if (!positional[0]) throw new BoardLabError('USAGE', 'Falta el id del tablero.');
   const entry = requireProject(global);
-  const html = exportBoard(entry, positional[0], { theme: options.theme });
   const out = options.out ? path.resolve(options.out) : null;
+  const html = exportBoard(entry, positional[0], { theme: options.theme, outFile: out || undefined });
   if (out) {
     ensureDir(path.dirname(out));
     fs.writeFileSync(out, html, 'utf8');
@@ -661,6 +664,38 @@ const cmdWork = (args, global) => {
   throw new BoardLabError('USAGE', `Subcomando de work desconocido: ${subcommand}`);
 };
 
+const cmdMcp = async (args, global) => {
+  parse(args, {});
+  const entry = requireProject(global);
+  const handler = createMcpHandler(entry);
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on('line', async (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let message;
+    try {
+      message = JSON.parse(trimmed);
+    } catch {
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`
+      );
+      return;
+    }
+    if (Array.isArray(message)) {
+      const responses = [];
+      for (const item of message) {
+        const response = await handler.handle(item);
+        if (response) responses.push(response);
+      }
+      if (responses.length) process.stdout.write(`${JSON.stringify(responses)}\n`);
+      return;
+    }
+    const response = await handler.handle(message);
+    if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
+  });
+  await new Promise((resolve) => rl.on('close', resolve));
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -789,6 +824,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'work':
         cmdWork(global.rest, global);
+        break;
+      case 'mcp':
+        await cmdMcp(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

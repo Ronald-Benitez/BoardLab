@@ -1,7 +1,10 @@
 # Migración desde Penpot
 
-**Cuándo leer:** al convertir el snapshot `.penpot` de un proyecto, evaluar
-fidelidad o decidir si se reconstruye un bloque.
+**Estado:** archivado. Penpot está retirado del flujo activo; el formato JSON
+del workspace es la fuente de verdad. Los comandos `import-penpot` e
+`import-relations` se conservan como utilidad histórica o de recuperación.
+
+**Cuándo leer:** solo al recuperar o importar un snapshot `.penpot` histórico.
 **Resumen:** el `.penpot` es un ZIP con JSON por objeto. La migración es un
 spike por bloque: mapear tipos, comparar PNG y decidir. Si la fidelidad no
 alcanza, se reconstruye con el agente.

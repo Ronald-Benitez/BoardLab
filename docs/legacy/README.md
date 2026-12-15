@@ -20,7 +20,7 @@ por parte.
 
 | Fase | Documento | Contenido |
 | --- | --- | --- |
-| — | — | Todavía no hay planes archivados. |
+| 04 | [`fase-04-migracion-penpot.md`](fase-04-migracion-penpot.md) | Migración histórica desde `.penpot`: estructura, mapeo, assets, flows y fallback. |
 
 Los planes activos viven en [`../plans/`](../plans/). Este directorio solo
 contiene fases cerradas.
