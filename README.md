@@ -180,7 +180,7 @@ Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 - `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
 - Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
 - Autosave con debounce de 700 ms y `rev`; conflicto `409` muestra aviso y recarga.
-- Selector de tema `light`/`dark` y botón Exportar con el tema activo.
+- Selector de tema `light`/`dark`, botón **Exportar** y **Presentar** (prototipo navegable con las interacciones importadas).
 
 ### Proyectos
 

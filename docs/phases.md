@@ -36,8 +36,13 @@ Implementado en este corte:
 - Componentes: plantillas en `components/index.json`, props tipadas, overrides
   de texto/estilo, instancias renderizadas en editor y export, validación de
   props/overrides y alta desde el editor (`+ Componente`).
-- Interacciones: runtime de export con `navigate`, overlays y `back`; validación
-  de destinos.
+- Interacciones: importadas y validadas 1313 relaciones de Penpot en 140
+  tableros (596 navigate, 493 open-overlay, 224 close-overlay; 23 omitidas de
+  nodos que ya no existen en el diseño actual). Validación de destinos y
+  duplicados en workspace. Botón Presentar en el editor reutiliza el runtime
+  del export.
+- Gráficos: decisión de no incorporar React Native; lógica pura o SVG/ChartSpec
+  estático (documentado en architecture/overview.md y runtime.md).
 - Paridad: decoder/encoder PNG propio, `parity` compara prototipo vs captura de
   la app, escala la captura al ancho del tablero, genera `diff.png` y
   `report.json`. `audit` detecta componentes extra (ocultos, fuera de tablero,

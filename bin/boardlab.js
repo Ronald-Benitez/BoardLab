@@ -12,6 +12,7 @@ const registry = require('../src/registry');
 const workspaceModule = require('../src/workspace');
 const { exportBoard } = require('../src/export');
 const { importPenpot } = require('../src/penpot');
+const { importRelations } = require('../src/relations');
 const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { screenshotBoard, captureApp } = require('../src/screenshot');
 const { runParity } = require('../src/parity');
@@ -140,6 +141,7 @@ Comandos:
   themes list               Lista temas
   export <id>               Exporta HTML con temas
   import-penpot <archivo>   Importa tableros de un snapshot .penpot
+  import-relations <file>   Importa y valida interacciones de Penpot
   inventory                 Genera inventario Markdown del workspace
   screenshot <id>           Captura PNG de un tablero con Chromium
   app-shot --serial <s>     Captura PNG de la app por ADB
@@ -395,6 +397,27 @@ const cmdImportPenpot = (args, global) => {
   });
 };
 
+const cmdImportRelations = (args, global) => {
+  const { options, positional } = parse(args, {
+    values: ['page'],
+    booleans: ['dry-run'],
+  });
+  if (!positional[0]) {
+    throw new BoardLabError('USAGE', 'Falta la ruta del archivo .penpot.');
+  }
+  const entry = requireProject(global);
+  const result = importRelations(entry, positional[0], {
+    page: options.page,
+    dryRun: Boolean(options['dry-run']),
+  });
+  emit(global.json, result, () => {
+    print(
+      `${result.dryRun ? 'Dry run' : 'Importadas'}: ${result.interactions} interacciones en ${result.boards} tablero(s)`
+    );
+    print(`Omitidas: ${result.skipped}`);
+  });
+};
+
 const cmdInventory = (args, global) => {
   const { options } = parse(args, { values: ['out'] });
   const entry = requireProject(global);
@@ -631,6 +654,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'import-penpot':
         cmdImportPenpot(global.rest, global);
+        break;
+      case 'import-relations':
+        cmdImportRelations(global.rest, global);
         break;
       case 'inventory':
         cmdInventory(global.rest, global);

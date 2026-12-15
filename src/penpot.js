@@ -462,4 +462,8 @@ module.exports = {
   extractText,
   colorKey,
   fontKey,
+  readPages,
+  loadPageObjects,
+  findRoot,
+  topFrames,
 };

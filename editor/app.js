@@ -43,6 +43,7 @@ const elements = {
   addComponent: $('add-component'),
   save: $('save'),
   exportLink: $('export-link'),
+  presentLink: $('present-link'),
   status: $('status'),
   layers: $('layers'),
   layersCount: $('layers-count'),
@@ -942,6 +943,7 @@ function renderControls() {
           state.board.id
         )}?theme=${encodeURIComponent(state.themeId || '')}`
       : '#';
+  if (elements.presentLink) elements.presentLink.href = elements.exportLink.href;
   elements.projectLabel.textContent = state.projectId ? `· ${state.projectId}` : '';
 }
 

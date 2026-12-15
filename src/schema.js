@@ -126,8 +126,14 @@ const validateBoard = (board, expectedPage, tokens, components = {}) => {
       if (!ACTIONS.has(interaction.action)) {
         fail(`${pathName}.action`, `Acción desconocida: ${interaction.action}`);
       }
-      if (interaction.action === 'navigate' && !interaction.to) {
-        fail(`${pathName}.to`, 'navigate necesita destino.');
+      if (
+        (interaction.action === 'navigate' || interaction.action === 'open-overlay') &&
+        !interaction.to
+      ) {
+        fail(`${pathName}.to`, `${interaction.action} necesita destino.`);
+      }
+      if (interaction.trigger && interaction.trigger !== 'click') {
+        fail(`${pathName}.trigger`, `Trigger no soportado: ${interaction.trigger}`);
       }
     }
   }
@@ -173,6 +179,29 @@ const validateWorkspace = (workspace, themes, boards, components = {}) => {
     }
     boardIds.add(entry.board.id);
     validateBoard(entry.board, entry.pageId, tokenNames, components);
+  }
+  for (const entry of boards) {
+    const seen = new Set();
+    for (let index = 0; index < (entry.board.interactions || []).length; index += 1) {
+      const interaction = entry.board.interactions[index];
+      const key = `${interaction.from}|${interaction.trigger || 'click'}|${interaction.action}|${interaction.to || ''}`;
+      if (seen.has(key)) {
+        fail(
+          `boards.${entry.board.id}.interactions[${index}]`,
+          'Interacción duplicada exacta.'
+        );
+      }
+      seen.add(key);
+      if (
+        (interaction.action === 'navigate' || interaction.action === 'open-overlay') &&
+        !boardIds.has(interaction.to)
+      ) {
+        fail(
+          `boards.${entry.board.id}.interactions[${index}].to`,
+          `Destino inexistente: ${interaction.to}`
+        );
+      }
+    }
   }
   return { themeIds, pageIds, boardIds };
 };
