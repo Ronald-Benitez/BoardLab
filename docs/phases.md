@@ -48,6 +48,12 @@ Implementado en este corte:
 - Capas: árbol desplegable con jerarquía real o inferida por contención para
   tableros planos de Penpot; inspector con contenedor; deep links
   `#/<proyecto>/<tablero>/<tema>` en el editor.
+- Migración `boardlab migrate`: los 148 tableros de PocketTool quedaron con
+  jerarquía real en el JSON (frames contenedores con hijos en coordenadas
+  relativas) e iconos convertidos a `type: "icon"`.
+- Canvas: scroll horizontal/vertical corregido (sin recorte por centrado flex);
+  zoom con CSS `zoom` que respeta el área desplazable. Iconos MaterialIcons
+  embebidos en editor y export.
 
 ## Resultado Fase 1
 

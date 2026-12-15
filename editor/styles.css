@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'MaterialIcons';
+  src: url('/editor/fonts/MaterialIcons.ttf') format('truetype');
+  font-display: block;
+}
+
 :root {
   --bl-bg: #0d1117;
   --bl-panel: #151b23;
@@ -156,12 +162,13 @@ button { cursor: pointer; }
   overflow: auto;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: flex-start;
   padding: 36px;
   background:
     radial-gradient(circle at 1px 1px, #1c242e 1px, transparent 0) 0 0 / 16px 16px,
     var(--bl-bg);
 }
+.bl-stage { margin: 0 auto; }
 .bl-empty { color: var(--bl-text-muted); align-self: center; margin: auto; }
 .bl-stage {
   position: relative;
@@ -176,7 +183,16 @@ button { cursor: pointer; }
 .bl-node { position: absolute; overflow: hidden; }
 .bl-node.text { white-space: pre-wrap; }
 .bl-node.image { object-fit: contain; }
-.bl-node.icon { display: flex; align-items: center; justify-content: center; }
+.bl-node.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'MaterialIcons', sans-serif;
+  font-size: 24px;
+  line-height: 1;
+  overflow: visible;
+  user-select: none;
+}
 .bl-node[contenteditable="true"] { outline: 2px solid var(--bl-accent); cursor: text; overflow: visible; }
 .bl-marquee {
   position: absolute;

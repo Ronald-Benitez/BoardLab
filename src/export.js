@@ -1,8 +1,25 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const { BoardLabError } = require('./util');
 const workspaceModule = require('./workspace');
 const { resolveComponentNode } = require('./components');
+
+const iconGlyphs = require('../editor/material-icons.json');
+const ICON_FONT_CSS = `@font-face { font-family: 'MaterialIcons'; src: url(data:font/ttf;base64,${fs
+  .readFileSync(path.join(__dirname, '..', 'editor', 'fonts', 'MaterialIcons.ttf'))
+  .toString('base64')}) format('truetype'); font-display: block; }`;
+
+const glyphFor = (name) => {
+  const value = String(name || '');
+  return (
+    iconGlyphs[value] ??
+    iconGlyphs[value.replace(/_/g, '-')] ??
+    iconGlyphs[value.replace(/-/g, '_')]
+  );
+};
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -96,8 +113,11 @@ const renderNode = (node, interactionsByFrom = new Map(), components = {}) => {
     )}" alt="${escapeHtml(effective.alt || '')}" />`;
   }
   if (type === 'icon') {
-    return `<div data-node="${escapeHtml(node.id)}" class="node icon" style="${style}"${attrs}>${escapeHtml(
-      effective.name || ''
+    const code = glyphFor(effective.name);
+    const content = code ? String.fromCodePoint(code) : effective.name || '';
+    const size = Math.min(effective.w || 24, effective.h || 24);
+    return `<div data-node="${escapeHtml(node.id)}" class="node icon" style="${style};display:flex;align-items:center;justify-content:center;font-family:'MaterialIcons',sans-serif;font-size:${size}px;line-height:1;overflow:visible"${attrs}>${escapeHtml(
+      content
     )}</div>`;
   }
   if (type === 'frame' || type === 'component') {
@@ -278,6 +298,7 @@ const exportProject = (projectInfo, options = {}) => {
 <head>
 <meta charset="utf-8">
 <style>
+${ICON_FONT_CSS}
 ${themeCss(themes)}
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; width: ${board.size.w}px; height: ${board.size.h}px; overflow: hidden; background: var(--color-background, #fff); }
@@ -325,6 +346,7 @@ ${renderNode(board.root, interactions, loaded.components)}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(projectInfo.name || projectInfo.id)} · BoardLab</title>
 <style>
+${ICON_FONT_CSS}
 ${themeCss(themes)}
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--color-background, #0d1117); color: var(--color-text, #000); font-family: Roboto, system-ui, sans-serif; }

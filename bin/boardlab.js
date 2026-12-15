@@ -15,6 +15,7 @@ const { importPenpot } = require('../src/penpot');
 const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { screenshotBoard, captureApp } = require('../src/screenshot');
 const { runParity } = require('../src/parity');
+const { migrateWorkspace } = require('../src/migrate');
 const { startServer } = require('../src/server');
 
 const parseGlobal = (argv) => {
@@ -131,6 +132,7 @@ Comandos:
   screenshot <id>           Captura PNG de un tablero con Chromium
   app-shot --serial <s>     Captura PNG de la app por ADB
   parity <id>               Compara prototipo y app (reporte + diff PNG)
+  migrate                   Anida capas y convierte iconos en los tableros
   serve                     Levanta el gateway
   version                   Versión
 
@@ -453,6 +455,17 @@ const cmdParity = (args, global) => {
   });
 };
 
+const cmdMigrate = (args, global) => {
+  const { options } = parse(args, { booleans: ['dry-run'] });
+  const entry = requireProject(global);
+  const result = migrateWorkspace(entry, { dryRun: Boolean(options['dry-run']) });
+  emit(global.json, result, () => {
+    print(
+      `${result.dryRun ? 'Dry run' : 'Migrados'}: ${result.changed}/${result.boards} tablero(s)`
+    );
+  });
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -569,6 +582,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'parity':
         cmdParity(global.rest, global);
+        break;
+      case 'migrate':
+        cmdMigrate(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

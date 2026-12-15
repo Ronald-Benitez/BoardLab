@@ -175,6 +175,7 @@ Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 - Selección múltiple con `Shift` + click o selección rectangular en vacío; mover/duplicar/borrar en grupo.
 - Ocultar/bloquear capas (estado local del editor), renombrar y reordenar con Subir/Bajar.
 - Pan con espacio + arrastre o scroll; zoom con `Ctrl/Cmd + rueda`.
+- Iconos: los nodos `type: "icon"` se renderizan con la fuente MaterialIcons embebida (editor y export autocontenido); `import-penpot` y `migrate` convierten textos de Material Symbols a nodos icon.
 - Doble click en un texto para editarlo.
 - `+ Texto` / `T` y `+ Rect` / `R` añaden nodos; `Ctrl/Cmd+D` duplica; `Delete` borra.
 - Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
@@ -203,6 +204,7 @@ boardlab boards get home --json > board.json
 boardlab boards set home board.json        # exige rev actual
 boardlab export home --theme dark --out home.html
 boardlab validate
+boardlab migrate                 # anida capas planas y convierte iconos
 boardlab inventory --out inventory.md
 boardlab screenshot home --theme dark --out shots/home.png
 boardlab app-shot --serial <serial> --out shots/app.png

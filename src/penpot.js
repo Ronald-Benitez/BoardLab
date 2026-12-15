@@ -9,6 +9,7 @@ const { BoardLabError, ensureDir, readJson, writeJsonAtomic } = require('./util'
 const projectModule = require('./project');
 const workspaceModule = require('./workspace');
 const { validateBoard, flattenTokens } = require('./schema');
+const { migrateBoardData } = require('./migrate');
 
 const cleanHex = (value) => String(value || '').trim().toLowerCase();
 
@@ -398,6 +399,7 @@ const importPenpot = (projectInfo, penpotFile, options = {}) => {
         interactions: [],
         rev: 1,
       };
+      migrateBoardData(board);
       usedIds.add(boardId);
       boards.push({ board, file, frame });
     }

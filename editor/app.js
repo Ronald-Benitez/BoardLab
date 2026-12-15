@@ -5,6 +5,7 @@ const state = {
   themes: null,
   defaultTheme: null,
   components: {},
+  iconGlyphs: {},
   themeId: null,
   boards: [],
   board: null,
@@ -379,7 +380,13 @@ function createNodeElement(node) {
     el.alt = renderNode.alt || '';
     el.style.objectFit = renderNode.fit || 'contain';
   } else if (renderNode.type === 'icon') {
-    el.textContent = renderNode.name || '';
+    const name = String(renderNode.name || '');
+    const code =
+      state.iconGlyphs[name] ??
+      state.iconGlyphs[name.replace(/_/g, '-')] ??
+      state.iconGlyphs[name.replace(/-/g, '_')];
+    el.textContent = code ? String.fromCodePoint(code) : name;
+    el.style.fontSize = `${Math.min(renderNode.w || 24, renderNode.h || 24)}px`;
   } else if (renderNode.type === 'text') {
     el.textContent = renderNode.text || '';
     if (node.id === state.editingTextId) {
@@ -408,7 +415,7 @@ function renderBoard() {
   elements.stage.style.height = `${state.board.size.h}px`;
   elements.board.style.width = `${state.board.size.w}px`;
   elements.board.style.height = `${state.board.size.h}px`;
-  elements.stage.style.transform = `scale(${state.zoom})`;
+  elements.stage.style.zoom = String(state.zoom);
   applyTheme();
   elements.board.innerHTML = '';
   const rootStyle = state.board.root.style || {};
@@ -1758,6 +1765,12 @@ function bindEvents() {
 
 async function start() {
   bindEvents();
+  try {
+    const response = await fetch('/editor/material-icons.json');
+    if (response.ok) state.iconGlyphs = await response.json();
+  } catch {
+    state.iconGlyphs = {};
+  }
   try {
     await loadProjects();
   } catch (error) {

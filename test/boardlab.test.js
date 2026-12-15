@@ -14,6 +14,7 @@ const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { extractText, colorKey, fontKey } = require('../src/penpot');
 const png = require('../src/png');
 const { compareImages } = require('../src/parity');
+const { migrateBoardData } = require('../src/migrate');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -257,6 +258,50 @@ test('boardlab: PNG y diff de paridad sin dependencias', () => {
   assert.equal(diff.differentPixels, 1);
   assert.equal(diff.percentage, 25);
   assert.ok(diff.diffPng.length > 0);
+});
+
+test('boardlab: migracion anida capas planas y convierte iconos', () => {
+  const board = {
+    schema: 2,
+    id: 'flat',
+    title: 'Flat',
+    page: 'main',
+    size: { w: 400, h: 400 },
+    root: {
+      id: 'root',
+      type: 'frame',
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 400,
+      children: [
+        { id: 'n1', type: 'rect', name: 'card', x: 20, y: 20, w: 200, h: 100, style: { fill: 'surface' } },
+        { id: 'n2', type: 'text', name: 'Titulo', x: 32, y: 32, w: 100, h: 20, text: 'Hola', style: { color: 'text' } },
+        {
+          id: 'n3',
+          type: 'text',
+          name: 'icon.wifi',
+          x: 32,
+          y: 60,
+          w: 18,
+          h: 18,
+          text: 'wifi',
+          style: { color: 'text', font: 'f-material-symbols-outlined-18-400' },
+        },
+      ],
+    },
+    interactions: [],
+    rev: 1,
+  };
+  const result = migrateBoardData(board);
+  assert.equal(result.changed, true);
+  const card = board.root.children[0];
+  assert.equal(card.type, 'frame');
+  assert.equal(card.children.length, 2);
+  assert.equal(card.children[0].x, 12);
+  assert.equal(card.children[0].y, 12);
+  assert.equal(card.children[1].type, 'icon');
+  assert.equal(card.children[1].name, 'wifi');
 });
 
 test('boardlab: gateway expone proyectos, tableros y export', async () => {
