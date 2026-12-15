@@ -27,8 +27,14 @@ const compareImages = (boardBuffer, appBuffer, options = {}) => {
   const appOriginal = png.decode(appBuffer);
   const threshold = options.threshold ?? 0.1;
   const limit = threshold * 255;
-  const fit = options.fit !== false;
-  const app = fit ? resizeNearest(appOriginal, board.width, board.height) : appOriginal;
+  const fit = options.fit === undefined ? 'width' : options.fit;
+  let app = appOriginal;
+  if (fit === 'width') {
+    const targetHeight = Math.max(1, Math.round((appOriginal.height * board.width) / appOriginal.width));
+    app = resizeNearest(appOriginal, board.width, targetHeight);
+  } else if (fit === 'stretch') {
+    app = resizeNearest(appOriginal, board.width, board.height);
+  }
   const width = board.width;
   const height = board.height;
   const compareWidth = Math.min(board.width, app.width);
@@ -49,6 +55,7 @@ const compareImages = (boardBuffer, appBuffer, options = {}) => {
       const index = (y * width + x) * 4;
       const boardPixel = board.data.subarray(index, index + 4);
       let isDifferent = false;
+      let compared = false;
       if (x < compareWidth && y < compareHeight) {
         const appIndex = (y * app.width + x) * 4;
         const appPixel = app.data.subarray(appIndex, appIndex + 4);
@@ -59,9 +66,8 @@ const compareImages = (boardBuffer, appBuffer, options = {}) => {
           Math.abs(boardPixel[3] - appPixel[3])
         );
         isDifferent = diff > limit;
+        compared = true;
         total += 1;
-      } else {
-        isDifferent = true;
       }
       if (isDifferent) {
         different += 1;
@@ -77,7 +83,7 @@ const compareImages = (boardBuffer, appBuffer, options = {}) => {
         const gray = Math.round(
           0.3 * boardPixel[0] + 0.59 * boardPixel[1] + 0.11 * boardPixel[2]
         );
-        const dim = Math.round(gray * 0.35 + 150);
+        const dim = compared ? Math.round(gray * 0.35 + 150) : 60;
         diffImage.data[index] = dim;
         diffImage.data[index + 1] = dim;
         diffImage.data[index + 2] = dim;
@@ -90,7 +96,8 @@ const compareImages = (boardBuffer, appBuffer, options = {}) => {
     height,
     boardSize: { w: board.width, h: board.height },
     appSize: { w: appOriginal.width, h: appOriginal.height },
-    scaled: fit && (appOriginal.width !== board.width || appOriginal.height !== board.height),
+    fit,
+    scaled: app.width !== appOriginal.width || app.height !== appOriginal.height,
     compareSize: { w: compareWidth, h: compareHeight },
     totalPixels: total,
     differentPixels: different,

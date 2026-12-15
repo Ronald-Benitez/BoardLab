@@ -426,7 +426,7 @@ const cmdAppShot = (args, global) => {
 const cmdParity = (args, global) => {
   const { options, positional } = parse(args, {
     values: ['serial', 'theme', 'app-image', 'board-image', 'out-dir', 'threshold'],
-    booleans: ['no-fit'],
+    booleans: ['no-fit', 'stretch'],
   });
   if (!positional[0]) throw new BoardLabError('USAGE', 'Falta el id del tablero.');
   const entry = requireProject(global);
@@ -437,7 +437,7 @@ const cmdParity = (args, global) => {
     boardImage: options['board-image'],
     outDir: options['out-dir'],
     threshold: options.threshold !== undefined ? Number(options.threshold) : undefined,
-    fit: !options['no-fit'],
+    fit: options['no-fit'] ? 'none' : options.stretch ? 'stretch' : 'width',
   });
   emit(global.json, result, () => {
     print(`Paridad ${result.board}: ${result.percentage.toFixed(2)}% distinto`);
