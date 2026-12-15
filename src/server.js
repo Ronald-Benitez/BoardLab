@@ -214,6 +214,11 @@ const startServer = ({ projects = [], config = {}, logger = console } = {}) => {
           });
         }
 
+        if (rest === '/components' && req.method === 'GET') {
+          const loaded = workspaceModule.loadWorkspace(entry);
+          return sendJson(res, 200, { ok: true, data: loaded.components });
+        }
+
         if (rest === '/boards' && req.method === 'GET') {
           const listed = workspaceModule.listBoards(entry);
           return sendJson(res, 200, { ok: true, data: listed });

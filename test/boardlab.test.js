@@ -12,6 +12,8 @@ const { exportBoard } = require('../src/export');
 const { startServer } = require('../src/server');
 const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { extractText, colorKey, fontKey } = require('../src/penpot');
+const png = require('../src/png');
+const { compareImages } = require('../src/parity');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -142,6 +144,119 @@ test('boardlab: inventario y utilidades de importación Penpot', () => {
   assert.equal(colorKey('#112233'), 'c-112233');
   assert.equal(fontKey(extracted.run), 'f-roboto-16-400');
   fs.rmSync(info.root, { recursive: true, force: true });
+});
+
+test('boardlab: componentes con props y overrides se validan y exportan', () => {
+  const { info } = makeProject();
+  const template = {
+    id: 'button.primary',
+    props: {
+      label: { type: 'string', default: 'Continuar' },
+      disabled: { type: 'boolean', default: false },
+    },
+    root: {
+      id: 'root',
+      type: 'frame',
+      w: 160,
+      h: 44,
+      style: { fill: 'primary', radius: 12 },
+      children: [
+        {
+          id: 'label',
+          type: 'text',
+          x: 12,
+          y: 12,
+          w: 136,
+          h: 20,
+          text: '{{label}}',
+          style: { color: 'text' },
+        },
+      ],
+    },
+  };
+  fs.writeFileSync(
+    path.join(info.workspace, 'components', 'button.primary.json'),
+    `${JSON.stringify(template, null, 2)}\n`
+  );
+  fs.writeFileSync(
+    path.join(info.workspace, 'components', 'index.json'),
+    `${JSON.stringify(
+      { schema: 1, items: { 'button.primary': { template: 'components/button.primary.json' } } },
+      null,
+      2
+    )}\n`
+  );
+  const loaded = workspace.loadWorkspace(info);
+  assert.ok(loaded.components['button.primary']);
+
+  const current = workspace.getBoard(info, 'home').board;
+  const withComponent = workspace.saveBoard(
+    info,
+    {
+      ...current,
+      root: {
+        ...current.root,
+        children: [
+          ...current.root.children,
+          {
+            id: 'c1',
+            type: 'component',
+            component: 'button.primary',
+            x: 24,
+            y: 600,
+            w: 160,
+            h: 44,
+            props: { label: 'Guardar' },
+            overrides: { label: { text: 'Guardar ahora' } },
+          },
+        ],
+      },
+    },
+    current.rev
+  );
+  assert.equal(withComponent.rev, 2);
+  const html = exportBoard(info, 'home');
+  assert.match(html, /data-component="button.primary"/);
+  assert.match(html, /Guardar ahora/);
+
+  assert.throws(
+    () =>
+      workspace.saveBoard(
+        info,
+        {
+          ...withComponent,
+          root: {
+            ...withComponent.root,
+            children: [
+              ...withComponent.root.children.slice(0, -1),
+              { ...withComponent.root.children.at(-1), props: { nope: 'x' } },
+            ],
+          },
+        },
+        withComponent.rev
+      ),
+    (error) => error.code === 'VALIDATION_ERROR'
+  );
+  fs.rmSync(info.root, { recursive: true, force: true });
+});
+
+test('boardlab: PNG y diff de paridad sin dependencias', () => {
+  const width = 2;
+  const height = 2;
+  const base = Buffer.alloc(width * height * 4, 255);
+  const other = Buffer.from(base);
+  other[0] = 0;
+  const a = png.encode({ width, height, data: base });
+  const b = png.encode({ width, height, data: other });
+  const decoded = png.decode(a);
+  assert.equal(decoded.width, 2);
+  assert.equal(decoded.height, 2);
+  const same = compareImages(a, a);
+  assert.equal(same.percentage, 0);
+  const diff = compareImages(a, b);
+  assert.equal(diff.differentPixels, 1);
+  assert.equal(diff.percentage, 25);
+  assert.ok(diff.diffPng.length > 0);
 });
 
 test('boardlab: gateway expone proyectos, tableros y export', async () => {

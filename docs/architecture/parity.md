@@ -50,6 +50,12 @@ App del proyecto ──▶ adb screencap ──▶ PNG de la app
 - El diff no distingue un texto mal escrito de un color distinto; el reporte
   debe permitir inspeccionar.
 
+Implementación: `boardlab parity <id>` usa `src/png.js` (decoder/encoder PNG
+propio con `zlib`, sin dependencias) y genera `board.png`, `app.png`,
+`diff.png` y `report.json`. La captura de la app se toma con `adb` o se pasa con
+`--app-image`; por defecto se escala al tamaño del tablero (`--no-fit` lo
+desactiva).
+
 ## Umbrales
 
 - **Aprobado:** menos de 1 % de píxeles distintos y sin cajas grandes.

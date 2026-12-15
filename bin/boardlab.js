@@ -14,6 +14,7 @@ const { exportBoard } = require('../src/export');
 const { importPenpot } = require('../src/penpot');
 const { buildInventory, renderInventoryMarkdown } = require('../src/inventory');
 const { screenshotBoard, captureApp } = require('../src/screenshot');
+const { runParity } = require('../src/parity');
 const { startServer } = require('../src/server');
 
 const parseGlobal = (argv) => {
@@ -129,6 +130,7 @@ Comandos:
   inventory                 Genera inventario Markdown del workspace
   screenshot <id>           Captura PNG de un tablero con Chromium
   app-shot --serial <s>     Captura PNG de la app por ADB
+  parity <id>               Compara prototipo y app (reporte + diff PNG)
   serve                     Levanta el gateway
   version                   Versión
 
@@ -421,6 +423,36 @@ const cmdAppShot = (args, global) => {
   });
 };
 
+const cmdParity = (args, global) => {
+  const { options, positional } = parse(args, {
+    values: ['serial', 'theme', 'app-image', 'board-image', 'out-dir', 'threshold'],
+    booleans: ['no-fit'],
+  });
+  if (!positional[0]) throw new BoardLabError('USAGE', 'Falta el id del tablero.');
+  const entry = requireProject(global);
+  const result = runParity(entry, positional[0], {
+    serial: options.serial,
+    theme: options.theme,
+    appImage: options['app-image'],
+    boardImage: options['board-image'],
+    outDir: options['out-dir'],
+    threshold: options.threshold !== undefined ? Number(options.threshold) : undefined,
+    fit: !options['no-fit'],
+  });
+  emit(global.json, result, () => {
+    print(`Paridad ${result.board}: ${result.percentage.toFixed(2)}% distinto`);
+    print(`  prototipo: ${result.boardImage}`);
+    print(`  app:       ${result.appImage}`);
+    print(`  diff:      ${result.diffImage}`);
+    print(`  reporte:   ${result.report}`);
+    if (result.boundingBox) {
+      print(
+        `  caja:      ${result.boundingBox.width}×${result.boundingBox.height} en ${result.boundingBox.x},${result.boundingBox.y}`
+      );
+    }
+  });
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -534,6 +566,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'app-shot':
         cmdAppShot(global.rest, global);
+        break;
+      case 'parity':
+        cmdParity(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

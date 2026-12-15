@@ -2,6 +2,7 @@
 
 const { BoardLabError } = require('./util');
 const workspaceModule = require('./workspace');
+const { resolveComponentNode } = require('./components');
 
 const escapeHtml = (value) =>
   String(value ?? '')
@@ -65,37 +66,44 @@ const interactionAttributes = (node, interactionsByFrom) => {
   )}" tabindex="0" role="button"`;
 };
 
-const renderNode = (node, interactionsByFrom = new Map()) => {
+const renderNode = (node, interactionsByFrom = new Map(), components = {}) => {
+  const isComponent = node.type === 'component';
+  const effective = isComponent ? { ...resolveComponentNode(node, components), type: 'frame' } : node;
   const style = [
     'position:absolute',
-    `left:${node.x ?? 0}px`,
-    `top:${node.y ?? 0}px`,
-    node.w !== undefined ? `width:${node.w}px` : '',
-    node.h !== undefined ? `height:${node.h}px` : '',
-    styleCss(node.style),
+    `left:${effective.x ?? 0}px`,
+    `top:${effective.y ?? 0}px`,
+    effective.w !== undefined ? `width:${effective.w}px` : '',
+    effective.h !== undefined ? `height:${effective.h}px` : '',
+    styleCss(effective.style),
   ]
     .filter(Boolean)
     .join('; ');
-  const attrs = interactionAttributes(node, interactionsByFrom);
+  const componentAttr = isComponent
+    ? ` data-component="${escapeHtml(node.component)}"`
+    : '';
+  const attrs = `${interactionAttributes(node, interactionsByFrom)}${componentAttr}`;
 
-  const type = node.type;
+  const type = effective.type;
   if (type === 'text') {
     return `<div data-node="${escapeHtml(node.id)}" class="node text" style="${style}"${attrs}>${escapeHtml(
-      node.text || ''
+      effective.text || ''
     )}</div>`;
   }
   if (type === 'image') {
     return `<img data-node="${escapeHtml(node.id)}" class="node image" style="${style}"${attrs} src="${escapeHtml(
-      node.src || ''
-    )}" alt="${escapeHtml(node.alt || '')}" />`;
+      effective.src || ''
+    )}" alt="${escapeHtml(effective.alt || '')}" />`;
   }
   if (type === 'icon') {
     return `<div data-node="${escapeHtml(node.id)}" class="node icon" style="${style}"${attrs}>${escapeHtml(
-      node.name || ''
+      effective.name || ''
     )}</div>`;
   }
   if (type === 'frame' || type === 'component') {
-    const children = (node.children || []).map((child) => renderNode(child, interactionsByFrom)).join('\n');
+    const children = (effective.children || [])
+      .map((child) => renderNode(child, interactionsByFrom, components))
+      .join('\n');
     return `<div data-node="${escapeHtml(node.id)}" class="node ${type}" style="${style}"${attrs}>${children}</div>`;
   }
   return `<div data-node="${escapeHtml(node.id)}" class="node ${escapeHtml(type)}" style="${style}"${attrs}></div>`;
@@ -279,7 +287,7 @@ html, body { margin: 0; padding: 0; width: ${board.size.w}px; height: ${board.si
 </head>
 <body>
 <div class="stage" data-board="${escapeHtml(board.id)}">
-${renderNode(board.root, interactions)}
+${renderNode(board.root, interactions, loaded.components)}
 </div>
 </body>
 </html>
@@ -292,7 +300,7 @@ ${renderNode(board.root, interactions)}
       const interactions = interactionsMap(board);
       return `<div class="board-page" data-board-page data-board-id="${escapeHtml(board.id)}" hidden>
   <div class="stage" style="width:${board.size.w}px;height:${board.size.h}px">
-${renderNode(board.root, interactions)}
+${renderNode(board.root, interactions, loaded.components)}
   </div>
 </div>`;
     })

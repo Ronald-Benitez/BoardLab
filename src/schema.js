@@ -1,6 +1,7 @@
 'use strict';
 
 const { BoardLabError } = require('./util');
+const { validateComponentNode } = require('./components');
 
 const NODE_TYPES = new Set(['frame', 'rect', 'text', 'image', 'icon', 'line', 'component']);
 const ACTIONS = new Set(['navigate', 'open-overlay', 'close-overlay', 'back']);
@@ -35,7 +36,7 @@ const flattenTokens = (tokens, prefix = '', result = new Set()) => {
   return result;
 };
 
-const validateNode = (node, pathName, board, tokens, seenIds) => {
+const validateNode = (node, pathName, board, tokens, seenIds, components = {}) => {
   if (!node || typeof node !== 'object' || Array.isArray(node)) {
     fail(pathName, 'El nodo debe ser un objeto.');
   }
@@ -52,7 +53,27 @@ const validateNode = (node, pathName, board, tokens, seenIds) => {
   if (node.type === 'frame') {
     if (!Array.isArray(node.children)) fail(`${pathName}.children`, 'El frame necesita children.');
     for (let index = 0; index < node.children.length; index += 1) {
-      validateNode(node.children[index], `${pathName}.children[${index}]`, board, tokens, seenIds);
+      validateNode(
+        node.children[index],
+        `${pathName}.children[${index}]`,
+        board,
+        tokens,
+        seenIds,
+        components
+      );
+    }
+  }
+
+  if (node.type === 'component') {
+    validateComponentNode(node, components);
+    for (const [key, override] of Object.entries(node.overrides || {})) {
+      if (override && override.style && typeof override.style === 'object') {
+        for (const [styleKey, value] of Object.entries(override.style)) {
+          if (['fill', 'stroke', 'color', 'font'].includes(styleKey)) {
+            validateTokenReference(value, `${pathName}.overrides.${key}.style.${styleKey}`, tokens);
+          }
+        }
+      }
     }
   }
 
@@ -69,7 +90,7 @@ const validateNode = (node, pathName, board, tokens, seenIds) => {
   }
 };
 
-const validateBoard = (board, expectedPage, tokens) => {
+const validateBoard = (board, expectedPage, tokens, components = {}) => {
   if (!board || typeof board !== 'object' || Array.isArray(board)) {
     fail('board', 'El tablero debe ser un objeto.');
   }
@@ -87,7 +108,7 @@ const validateBoard = (board, expectedPage, tokens) => {
   if (!board.root || board.root.type !== 'frame') {
     fail('board.root', 'root debe ser un frame.');
   }
-  validateNode(board.root, 'board.root', board, tokens, new Set());
+  validateNode(board.root, 'board.root', board, tokens, new Set(), components);
 
   if (board.interactions !== undefined) {
     if (!Array.isArray(board.interactions)) fail('board.interactions', 'Debe ser un array.');
@@ -113,7 +134,7 @@ const validateBoard = (board, expectedPage, tokens) => {
   return board;
 };
 
-const validateWorkspace = (workspace, themes, boards) => {
+const validateWorkspace = (workspace, themes, boards, components = {}) => {
   if (!workspace || typeof workspace !== 'object' || Array.isArray(workspace)) {
     fail('workspace', 'El workspace debe ser un objeto.');
   }
@@ -151,7 +172,7 @@ const validateWorkspace = (workspace, themes, boards) => {
       fail(`boards.${entry.board.id}`, `Tablero duplicado: ${entry.board.id}`);
     }
     boardIds.add(entry.board.id);
-    validateBoard(entry.board, entry.pageId, tokenNames);
+    validateBoard(entry.board, entry.pageId, tokenNames, components);
   }
   return { themeIds, pageIds, boardIds };
 };

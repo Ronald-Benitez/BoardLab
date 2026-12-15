@@ -82,6 +82,11 @@ Una plantilla es un árbol de nodos con props declaradas:
 - Los overrides son locales y explícitos; no modifican la plantilla.
 - Si una prop no existe, el validador falla.
 
+Implementación actual: las plantillas viven en `components/` y se resuelven en
+`src/components.js`, el editor y el export. Los textos admiten `{{prop}}`;
+los estilos también interpolan `{{token}}`. El editor permite añadir instancias
+con `+ Componente` y editar props/overrides en el inspector.
+
 ## Props
 
 - Tipos del MVP: `string`, `number`, `boolean`, `token`.

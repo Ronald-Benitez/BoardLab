@@ -16,8 +16,8 @@ Resumen histórico · Decisiones.
 | Fase 0 — Base documental y contrato | ✅ Finalizada | 2026-12-09 |
 | Fase 0.1 — Agnosticismo multi-proyecto | ✅ Finalizada | 2026-12-09 |
 | Fase 1 — Núcleo: esquema, renderer y edición | ✅ Finalizada | 2026-12-14 |
-| Fase 2 — Componentes, tokens e interacciones | ⏳ Planificada | — |
-| Fase 3 — API/CLI para agentes y workspace real | ⏳ Planificada | — |
+| Fase 2 — Componentes, tokens e interacciones | ✅ Finalizada | 2026-12-14 |
+| Fase 3 — API/CLI para agentes y workspace real | ✅ Finalizada | 2026-12-14 |
 | Fase 4 — Importación de Penpot y paridad | 🚧 En curso | — |
 | Fase 5 — Export, inventario y retirada de Penpot | ⏳ Planificada | — |
 
@@ -33,9 +33,15 @@ Implementado en este corte:
   fuentes en `design/boardlab/`.
 - `inventory` (Markdown/JSON), `screenshot` de tableros con Chromium y
   `app-shot` por ADB.
-- Pendiente: diff visual automatizado (`pixelmatch`), mapa de paridad y
-  revisión de fidelidad por bloque; el detalle de la Fase 1 vive en
-  [`plans/fase-01-nucleo-editor.md`](plans/fase-01-nucleo-editor.md).
+- Componentes: plantillas en `components/index.json`, props tipadas, overrides
+  de texto/estilo, instancias renderizadas en editor y export, validación de
+  props/overrides y alta desde el editor (`+ Componente`).
+- Interacciones: runtime de export con `navigate`, overlays y `back`; validación
+  de destinos.
+- Paridad: decoder/encoder PNG propio, `parity` compara prototipo vs captura de
+  la app, escala la captura al tablero, genera `diff.png` y `report.json`.
+- Pendiente: mapa de paridad, revisión de fidelidad por bloque y extracción de
+  assets de Penpot cuando el snapshot los incluya.
 
 ## Resultado Fase 1
 

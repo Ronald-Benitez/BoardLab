@@ -203,10 +203,63 @@ boardlab validate
 boardlab inventory --out inventory.md
 boardlab screenshot home --theme dark --out shots/home.png
 boardlab app-shot --serial <serial> --out shots/app.png
+boardlab parity home --serial <serial> --theme dark
 ```
 
 `boards set` acepta un archivo o `-` para leer JSON por stdin. El guardado sube
 `rev` automáticamente y hace copia `.bak` antes de sobrescribir.
+
+### Componentes
+
+`components/index.json` registra las plantillas:
+
+```json
+{
+  "schema": 1,
+  "items": {
+    "button.primary": { "template": "components/button.primary.json" }
+  }
+}
+```
+
+Una plantilla declara `props` (tipos `string`, `number`, `boolean`, `token`) y
+un `root` frame con nodos. Los textos y estilos pueden usar `{{prop}}` o
+`prop: "nombre"`. Una instancia:
+
+```json
+{
+  "id": "c1",
+  "type": "component",
+  "component": "button.primary",
+  "x": 24,
+  "y": 600,
+  "w": 160,
+  "h": 44,
+  "props": { "label": "Guardar" },
+  "overrides": { "label": { "text": "Guardar ahora" } }
+}
+```
+
+- El editor las renderiza y permite editar props/overrides en el inspector.
+- `+ Componente` añade una instancia; el servidor valida componente, props y
+  overrides (`VALIDATION_ERROR` si algo no existe).
+- El export resuelve la plantilla y emite HTML con `data-component`; no depende
+  del runtime del editor.
+
+### Paridad
+
+`boardlab parity <boardId>` captura el tablero con Chromium, captura la app por
+ADB (o toma `--app-image`), escala la captura al tamaño del tablero, calcula el
+porcentaje de píxeles distintos y genera:
+
+- `shots/parity/<boardId>/board.png`
+- `shots/parity/<boardId>/app.png`
+- `shots/parity/<boardId>/diff.png`
+- `shots/parity/<boardId>/report.json`
+
+Opciones: `--theme`, `--threshold` (0–1, por defecto 0.1), `--no-fit`,
+`--out-dir`, `--board-image`, `--app-image`. El diff usa un decoder/encoder PNG
+propio en Node, sin dependencias externas.
 
 ### Importar desde Penpot
 
@@ -236,6 +289,7 @@ Escucha en `127.0.0.1:8788` por defecto (configurable con `--port`/`--host`).
 | `GET` | `/api/projects` | Proyectos con conteo de tableros y temas |
 | `GET` | `/api/projects/:id` | Resumen del workspace |
 | `GET` | `/api/projects/:id/themes` | Tokens por tema y tema por defecto |
+| `GET` | `/api/projects/:id/components` | Plantillas de componentes |
 | `GET` | `/api/projects/:id/boards` | Lista de tableros |
 | `POST` | `/api/projects/:id/boards` | Crea un tablero |
 | `GET` | `/api/projects/:id/boards/:boardId` | Tablero JSON |

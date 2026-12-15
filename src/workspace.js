@@ -34,6 +34,31 @@ const boardFiles = (dir) => {
     .map((entry) => path.join(dir, entry));
 };
 
+const loadComponents = (projectInfo, workspace) => {
+  const relative = workspace.components || 'components/index.json';
+  const indexFile = path.resolve(projectInfo.workspace, relative);
+  const index = readJson(indexFile, null);
+  if (!index) return {};
+  const items = index.items && typeof index.items === 'object' ? index.items : {};
+  const components = {};
+  for (const [id, entry] of Object.entries(items)) {
+    const templateRelative = entry?.template || `components/${id}.json`;
+    const templateFile = path.resolve(projectInfo.workspace, templateRelative);
+    const template = readJsonFile(
+      templateFile,
+      'COMPONENT_NOT_FOUND',
+      `No se encontró la plantilla ${id}.`
+    );
+    components[id] = {
+      ...template,
+      id: template.id || id,
+      props: template.props || {},
+      registry: entry,
+    };
+  }
+  return components;
+};
+
 const loadWorkspace = (projectInfo) => {
   const file = workspaceFile(projectInfo);
   const workspace = readJsonFile(file, 'WORKSPACE_NOT_FOUND', 'No se encontró workspace.json.');
@@ -46,8 +71,9 @@ const loadWorkspace = (projectInfo) => {
     }
   }
   const themes = loadThemes(projectInfo, workspace);
-  validateWorkspace(workspace, themes, boards);
-  return { workspace, themes, boards, file };
+  const components = loadComponents(projectInfo, workspace);
+  validateWorkspace(workspace, themes, boards, components);
+  return { workspace, themes, boards, components, file };
 };
 
 const boardIndex = (loaded) => {
@@ -110,7 +136,7 @@ const saveBoard = (projectInfo, board, expectedRev = null) => {
     rev: entry.board.rev + 1,
   };
   const tokenNames = flattenTokens(loaded.themes[loaded.workspace.defaultTheme]);
-  validateBoard(next, entry.board.page, tokenNames);
+  validateBoard(next, entry.board.page, tokenNames, loaded.components);
   writeJsonAtomic(entry.file, next, { backup: true });
   return next;
 };
@@ -151,7 +177,7 @@ const createBoard = (projectInfo, options = {}) => {
     rev: 1,
   };
   const tokenNames = flattenTokens(loaded.themes[loaded.workspace.defaultTheme]);
-  validateBoard(board, pageId, tokenNames);
+  validateBoard(board, pageId, tokenNames, loaded.components);
   const dir = path.resolve(projectInfo.workspace, page.boards);
   ensureDir(dir);
   const file = path.join(dir, `${id}.board.json`);
@@ -183,6 +209,10 @@ const createWorkspace = (projectInfo, options = {}) => {
   ensureDir(path.join(projectInfo.workspace, 'themes'));
   ensureDir(path.join(projectInfo.workspace, 'pages', 'main'));
   ensureDir(path.join(projectInfo.workspace, 'components'));
+  const componentsIndex = path.join(projectInfo.workspace, 'components', 'index.json');
+  if (!fs.existsSync(componentsIndex)) {
+    writeJsonAtomic(componentsIndex, { schema: 1, items: {} });
+  }
   for (const id of themes) {
     const file = path.join(projectInfo.workspace, 'themes', `${id}.json`);
     if (!fs.existsSync(file)) {

@@ -4,6 +4,7 @@ const state = {
   workspace: null,
   themes: null,
   defaultTheme: null,
+  components: {},
   themeId: null,
   boards: [],
   board: null,
@@ -31,6 +32,7 @@ const elements = {
   newBoard: $('new-board'),
   addText: $('add-text'),
   addRect: $('add-rect'),
+  addComponent: $('add-component'),
   save: $('save'),
   exportLink: $('export-link'),
   status: $('status'),
@@ -182,29 +184,101 @@ function nodeStyle(node) {
   return rules;
 }
 
+const interpolate = (value, props) => {
+  if (typeof value !== 'string') return value;
+  return value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (match, name) =>
+    Object.prototype.hasOwnProperty.call(props, name) ? String(props[name]) : match
+  );
+};
+
+const applyTemplate = (node, props, overrides) => {
+  if (!node || typeof node !== 'object') return node;
+  const copy = JSON.parse(JSON.stringify(node));
+  const override = overrides && overrides[copy.id] ? overrides[copy.id] : null;
+  if (copy.type === 'text') {
+    if (typeof copy.prop === 'string' && Object.prototype.hasOwnProperty.call(props, copy.prop)) {
+      copy.text = String(props[copy.prop]);
+    } else if (typeof copy.text === 'string') {
+      copy.text = interpolate(copy.text, props);
+    }
+  }
+  if (copy.style && typeof copy.style === 'object') {
+    for (const [key, value] of Object.entries(copy.style)) {
+      if (typeof value === 'string') copy.style[key] = interpolate(value, props);
+    }
+  }
+  if (override) {
+    if (override.text !== undefined && copy.type === 'text') copy.text = String(override.text);
+    if (override.style) copy.style = { ...(copy.style || {}), ...override.style };
+  }
+  if (Array.isArray(copy.children)) {
+    copy.children = copy.children.map((child) => applyTemplate(child, props, overrides));
+  }
+  return copy;
+};
+
+function resolveComponentForRender(node) {
+  const template = state.components?.[node.component];
+  if (!template || !template.root) return null;
+  const props = {};
+  for (const [name, def] of Object.entries(template.props || {})) {
+    props[name] = node.props && Object.prototype.hasOwnProperty.call(node.props, name)
+      ? node.props[name]
+      : def.default;
+  }
+  for (const name of Object.keys(node.props || {})) {
+    if (!Object.prototype.hasOwnProperty.call(template.props || {}, name)) {
+      props[name] = node.props[name];
+    }
+  }
+  const root = applyTemplate(template.root, props, node.overrides || {});
+  return {
+    ...node,
+    ...root,
+    id: node.id,
+    type: 'frame',
+    x: node.x ?? 0,
+    y: node.y ?? 0,
+    w: node.w ?? root.w ?? 120,
+    h: node.h ?? root.h ?? 44,
+    style: { ...(root.style || {}), ...(node.style || {}) },
+    children: root.children || [],
+  };
+}
+
 function createNodeElement(node) {
-  const tag = node.type === 'image' ? 'img' : 'div';
+  const isComponent = node.type === 'component';
+  const effective = isComponent ? resolveComponentForRender(node) : node;
+  if (isComponent && !effective) {
+    const el = document.createElement('div');
+    el.className = 'bl-node component';
+    el.dataset.nodeId = node.id;
+    Object.assign(el.style, nodeStyle(node));
+    el.textContent = `[${node.component}]`;
+    return el;
+  }
+  const renderNode = effective || node;
+  const tag = renderNode.type === 'image' ? 'img' : 'div';
   const el = document.createElement(tag);
-  el.className = `bl-node ${node.type}`;
+  el.className = `bl-node ${isComponent ? 'component' : renderNode.type}`;
   el.dataset.nodeId = node.id;
-  Object.assign(el.style, nodeStyle(node));
-  if (node.type === 'image') {
-    el.src = node.src || '';
-    el.alt = node.alt || '';
-    el.style.objectFit = node.fit || 'contain';
-  } else if (node.type === 'icon') {
-    el.textContent = node.name || '';
-  } else if (node.type === 'text') {
-    el.textContent = node.text || '';
+  if (isComponent) el.dataset.component = node.component;
+  Object.assign(el.style, nodeStyle(renderNode));
+  if (renderNode.type === 'image') {
+    el.src = renderNode.src || '';
+    el.alt = renderNode.alt || '';
+    el.style.objectFit = renderNode.fit || 'contain';
+  } else if (renderNode.type === 'icon') {
+    el.textContent = renderNode.name || '';
+  } else if (renderNode.type === 'text') {
+    el.textContent = renderNode.text || '';
     if (node.id === state.editingTextId) {
       el.contentEditable = 'true';
       el.spellcheck = false;
     }
-  } else if (node.type === 'component') {
-    el.dataset.component = node.component || '';
   }
-  if (Array.isArray(node.children)) {
-    for (const child of node.children) el.appendChild(createNodeElement(child));
+  if (Array.isArray(renderNode.children)) {
+    for (const child of renderNode.children) el.appendChild(createNodeElement(child));
   }
   return el;
 }
@@ -413,6 +487,67 @@ function renderInspector() {
       })
     );
     elements.inspector.appendChild(field('Alineación', align));
+  }
+
+  if (node.type === 'component') {
+    const template = state.components?.[node.component];
+    const info = document.createElement('div');
+    info.className = 'bl-field';
+    const label = document.createElement('label');
+    label.textContent = 'Componente';
+    const readonly = document.createElement('input');
+    readonly.value = node.component || '';
+    readonly.readOnly = true;
+    info.append(label, readonly);
+    elements.inspector.appendChild(info);
+
+    for (const [name, def] of Object.entries(template?.props || {})) {
+      const current =
+        node.props && Object.prototype.hasOwnProperty.call(node.props, name)
+          ? node.props[name]
+          : def.default;
+      let input;
+      if (def.type === 'boolean') {
+        input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = Boolean(current);
+        input.addEventListener('change', () =>
+          mutateSelected((n) => {
+            n.props = { ...(n.props || {}), [name]: input.checked };
+          })
+        );
+      } else if (def.type === 'number') {
+        input = numberInput(current ?? 0, (value) =>
+          mutateSelected((n) => {
+            n.props = { ...(n.props || {}), [name]: value };
+          })
+        );
+      } else {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.value = current ?? '';
+        input.addEventListener('change', () =>
+          mutateSelected((n) => {
+            n.props = { ...(n.props || {}), [name]: input.value };
+          })
+        );
+      }
+      elements.inspector.appendChild(field(name, input));
+    }
+
+    const overridesArea = document.createElement('textarea');
+    overridesArea.value = JSON.stringify(node.overrides || {}, null, 2);
+    overridesArea.addEventListener('change', () => {
+      try {
+        const parsed = JSON.parse(overridesArea.value || '{}');
+        mutateSelected((n) => {
+          n.overrides = parsed;
+        });
+      } catch {
+        setStatus('Overrides: JSON inválido', 'error');
+      }
+    });
+    elements.inspector.appendChild(field('Overrides (JSON)', overridesArea));
   }
 
   if (['text', 'icon'].includes(node.type)) {
@@ -831,6 +966,37 @@ function addNode(type) {
   scheduleSave();
 }
 
+function addComponent() {
+  if (!state.board) return;
+  const ids = Object.keys(state.components || {});
+  if (ids.length === 0) {
+    window.alert('No hay componentes en components/index.json.');
+    return;
+  }
+  const component = window.prompt(`Componente (${ids.join(', ')})`, ids[0]);
+  if (!component || !state.components[component]) return;
+  const root = state.components[component].root || {};
+  const rootNode = boardRoot();
+  rootNode.children = rootNode.children || [];
+  const count = rootNode.children.length;
+  const node = {
+    id: uniqueId('c'),
+    type: 'component',
+    component,
+    x: 24,
+    y: 48 + count * 12,
+    w: root.w || 120,
+    h: root.h || 44,
+    props: {},
+    overrides: {},
+  };
+  rootNode.children.push(node);
+  state.selectedId = node.id;
+  pushHistory();
+  render();
+  scheduleSave();
+}
+
 function duplicateSelected() {
   if (!state.board || !state.selectedId) return;
   const info = findPath(state.selectedId);
@@ -897,9 +1063,10 @@ async function loadProjects() {
 }
 
 async function loadProject(projectId) {
-  const [detail, themesPayload] = await Promise.all([
+  const [detail, themesPayload, componentsPayload] = await Promise.all([
     api(`/api/projects/${encodeURIComponent(projectId)}`),
     api(`/api/projects/${encodeURIComponent(projectId)}/themes`),
+    api(`/api/projects/${encodeURIComponent(projectId)}/components`),
   ]);
   state.projectId = projectId;
   localStorage.setItem('boardlab.project', projectId);
@@ -907,6 +1074,7 @@ async function loadProject(projectId) {
   state.boards = detail.data.boards || [];
   state.themes = themesPayload.data.themes;
   state.defaultTheme = themesPayload.data.defaultTheme;
+  state.components = componentsPayload.data || {};
   const storedTheme = localStorage.getItem('boardlab.theme');
   state.themeId =
     state.themes[storedTheme] ? storedTheme : state.defaultTheme;
@@ -1031,6 +1199,7 @@ function bindEvents() {
   });
   elements.addText.addEventListener('click', () => addNode('text'));
   elements.addRect.addEventListener('click', () => addNode('rect'));
+  elements.addComponent.addEventListener('click', () => addComponent());
   elements.save.addEventListener('click', () => {
     void saveNow();
   });
