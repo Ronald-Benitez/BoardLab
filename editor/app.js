@@ -30,6 +30,16 @@ const state = {
   editingTextId: null,
   editBefore: null,
   layerDrag: null,
+  work: null,
+  workDiff: null,
+  workFocus: [],
+  workMode: true,
+  workMarks: true,
+  workCompareOpen: false,
+  workBusy: false,
+  compareBase: null,
+  compareCurrent: null,
+  compareDiff: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +55,25 @@ const elements = {
   save: $('save'),
   exportLink: $('export-link'),
   presentLink: $('present-link'),
+  workToggle: $('work-toggle'),
+  workPanel: $('work-panel'),
+  workTitle: $('work-title'),
+  workNote: $('work-note'),
+  workSummary: $('work-summary'),
+  workFocus: $('work-focus'),
+  workBoards: $('work-boards'),
+  workNodes: $('work-nodes'),
+  workRefresh: $('work-refresh'),
+  workCompareBtn: $('work-compare-btn'),
+  workHighlightBtn: $('work-highlight-btn'),
+  workMarks: $('work-marks'),
+  workCompareModal: $('work-compare-modal'),
+  workCompareBoard: $('work-compare-board'),
+  workCompareMarks: $('work-compare-marks'),
+  workCompareClose: $('work-compare-close'),
+  workBasePreview: $('work-base-preview'),
+  workCurrentPreview: $('work-current-preview'),
+  workCompareDiff: $('work-compare-diff'),
   status: $('status'),
   layers: $('layers'),
   layersCount: $('layers-count'),
@@ -266,12 +295,17 @@ function buildLayerTree(parent) {
   return roots;
 }
 
-function applyTheme() {
-  if (!state.themes || !state.themeId) return;
+function applyThemeTo(target) {
+  if (!target || !state.themes || !state.themeId) return {};
   const tokens = flattenTokens(state.themes[state.themeId] || {});
   for (const [key, value] of Object.entries(tokens)) {
-    elements.board.style.setProperty(`--${key}`, cssTokenValue(key, value));
+    target.style.setProperty(`--${key}`, cssTokenValue(key, value));
   }
+  return tokens;
+}
+
+function applyTheme() {
+  const tokens = applyThemeTo(elements.board);
   const background = tokens['color-background'];
   elements.board.style.background = background ? `var(--color-background)` : '#fff';
 }
@@ -419,6 +453,7 @@ function renderBoard() {
     elements.stage.hidden = true;
     elements.canvasEmpty.hidden = false;
     elements.selection.hidden = true;
+    if (elements.workMarks) elements.workMarks.hidden = true;
     return;
   }
   elements.canvasEmpty.hidden = true;
@@ -440,6 +475,7 @@ function renderBoard() {
     elements.board.appendChild(createNodeElement(child));
   }
   renderSelection();
+  renderWorkMarks();
 }
 
 function renderSelection() {
@@ -472,6 +508,17 @@ function renderLayers() {
   elements.layersCount.textContent = `${nodes.length} nodo(s)`;
   const selected = new Set(state.selectedIds);
   state.layerParents = {};
+  const workNodes = new Map();
+  if (state.work?.active && state.workMode && state.workDiff?.nodes) {
+    for (const changed of state.workDiff.nodes) workNodes.set(changed.id, changed);
+  }
+  const focusIds = new Set(
+    state.work?.active && state.workMode
+      ? (state.work.focus || [])
+          .filter((item) => item.boardId === state.board.id && item.nodeId)
+          .map((item) => item.nodeId)
+      : []
+  );
 
   const renderEntry = (entry, depth, parentId = null) => {
     const { node } = entry;
@@ -514,6 +561,21 @@ function renderLayers() {
     type.className = 'bl-layer-type';
     type.textContent = node.type;
     button.append(caret, label, type);
+    const workNode = workNodes.get(node.id);
+    if (workNode) button.classList.add('work-changed', `work-${workNode.change}`);
+    if (workNode || focusIds.has(node.id)) {
+      const badge = document.createElement('span');
+      const kind = workNode ? workNode.change : 'focus';
+      badge.className = `bl-layer-work ${kind}`;
+      badge.textContent =
+        kind === 'added' ? '+' : kind === 'removed' ? '−' : kind === 'modified' ? '~' : '●';
+      badge.title = workNode
+        ? `${WORK_KIND_LABELS[workNode.change] || workNode.change}${
+            workNode.kinds.length > 1 ? `: ${workNodeKindText(workNode)}` : ''
+          }`
+        : 'En desarrollo';
+      button.append(badge);
+    }
     button.addEventListener('click', (event) => {
       if (event.shiftKey) toggleSelection(node.id);
       else selectNode(node.id);
@@ -979,10 +1041,13 @@ function renderControls() {
     elements.projectSelect.appendChild(option);
   }
   elements.boardSelect.innerHTML = '';
+  const changedBoards = new Set((state.work?.boards || []).map((board) => board.id));
   for (const board of state.boards) {
     const option = document.createElement('option');
     option.value = board.id;
-    option.textContent = `${board.title || board.id} · ${board.page}`;
+    option.textContent = `${state.work?.active && changedBoards.has(board.id) ? '● ' : ''}${
+      board.title || board.id
+    } · ${board.page}`;
     option.selected = board.id === state.board?.id;
     elements.boardSelect.appendChild(option);
   }
@@ -1007,6 +1072,7 @@ function renderControls() {
 
 function render() {
   renderControls();
+  renderWork();
   renderBoard();
   renderLayers();
   renderInspector();
@@ -1078,6 +1144,7 @@ async function saveNow() {
       state.dirty = false;
       setStatus(`Guardado · rev ${state.currentRev}`, 'saved');
     }
+    void refreshWork();
   } catch (error) {
     if (error.code === 'REV_CONFLICT') {
       state.conflict = true;
@@ -1633,6 +1700,524 @@ function reorderSelected(direction) {
   scheduleSave();
 }
 
+const WORK_KIND_LABELS = {
+  added: 'nuevo',
+  removed: 'eliminado',
+  modified: 'modificado',
+  moved: 'movido',
+  resized: 'tamaño',
+  text: 'texto',
+  style: 'estilo',
+  renamed: 'nombre',
+  props: 'props',
+  reparented: 'jerarquía',
+  reordered: 'orden',
+  type: 'tipo',
+};
+
+function workNodeKindText(node) {
+  return (node.kinds || [])
+    .filter((kind) => kind !== node.change)
+    .map((kind) => WORK_KIND_LABELS[kind] || kind)
+    .join(', ');
+}
+
+function selectAndReveal(id) {
+  const info = findPath(id);
+  if (!info) return;
+  selectNode(id);
+  requestAnimationFrame(() => {
+    const el = elements.board.querySelector(`[data-node-id="${CSS.escape(id)}"]`);
+    if (!el) return;
+    const wrapper = elements.canvasWrap.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    elements.canvasWrap.scrollBy({
+      left: rect.left - wrapper.left - wrapper.width / 2 + rect.width / 2,
+      top: rect.top - wrapper.top - wrapper.height / 2 + rect.height / 2,
+      behavior: 'smooth',
+    });
+  });
+}
+
+function addWorkMark(container, rect, className, label) {
+  if (!container || !rect) return;
+  const mark = document.createElement('div');
+  mark.className = `bl-work-mark ${className}`;
+  mark.style.left = `${rect.x}px`;
+  mark.style.top = `${rect.y}px`;
+  mark.style.width = `${Math.max(2, rect.w)}px`;
+  mark.style.height = `${Math.max(2, rect.h)}px`;
+  if (label) {
+    const text = document.createElement('span');
+    text.className = 'bl-work-mark-label';
+    text.textContent = label;
+    mark.appendChild(text);
+  }
+  container.appendChild(mark);
+}
+
+function renderWorkMarks() {
+  if (!elements.workMarks) return;
+  elements.workMarks.innerHTML = '';
+  const active = Boolean(state.work?.active) && state.workMode;
+  elements.workMarks.hidden = !active || !state.workMarks;
+  if (!active || !state.workMarks || !state.board) return;
+  const diff = state.workDiff;
+  const covered = new Set();
+  for (const node of diff?.nodes || []) {
+    if (node.id === 'root') continue;
+    if (node.change === 'removed') {
+      addWorkMark(elements.workMarks, node.rect, 'removed', 'eliminado');
+    } else if (node.change === 'added') {
+      addWorkMark(elements.workMarks, node.rect, 'added', 'nuevo');
+    } else if (node.change === 'modified') {
+      if (
+        node.baseRect &&
+        (node.kinds.includes('moved') || node.kinds.includes('resized'))
+      ) {
+        addWorkMark(elements.workMarks, node.baseRect, 'previous', 'antes');
+      }
+      addWorkMark(
+        elements.workMarks,
+        node.rect,
+        'modified',
+        workNodeKindText(node) || 'cambio'
+      );
+    }
+    covered.add(node.id);
+  }
+  const focusIds = new Set(
+    (state.work.focus || [])
+      .filter((item) => item.boardId === state.board.id && item.nodeId)
+      .map((item) => item.nodeId)
+  );
+  for (const id of focusIds) {
+    if (covered.has(id)) continue;
+    const info = findPath(id);
+    if (!info) continue;
+    addWorkMark(
+      elements.workMarks,
+      { x: info.rect.x, y: info.rect.y, w: info.rect.w, h: info.rect.h },
+      'focus',
+      'en desarrollo'
+    );
+  }
+}
+
+function renderWork() {
+  const active = Boolean(state.work?.active);
+  if (elements.workToggle) {
+    elements.workToggle.hidden = !active;
+    if (active) {
+      const count = state.work.summary?.boards ?? 0;
+      elements.workToggle.textContent = `${state.workMode ? '●' : '○'} En desarrollo (${count})`;
+      elements.workToggle.classList.toggle('work-active', state.workMode);
+    }
+  }
+  if (!elements.workPanel) return;
+  elements.workPanel.hidden = !active || !state.workMode;
+  if (!active) return;
+  elements.workTitle.textContent = state.work.title || 'Cambios en desarrollo';
+  elements.workNote.textContent = state.work.note || '';
+  const summary = state.work.summary || {};
+  elements.workSummary.textContent = `${summary.boards || 0} tablero(s) con cambios · +${
+    summary.nodesAdded || 0
+  } nuevos · ~${summary.nodesModified || 0} modificados · -${summary.nodesRemoved || 0} eliminados`;
+
+  elements.workFocus.innerHTML = '';
+  const focusList = state.work.focus || [];
+  if (focusList.length) {
+    const heading = document.createElement('div');
+    heading.className = 'bl-muted';
+    heading.textContent = 'En foco';
+    elements.workFocus.appendChild(heading);
+    for (const item of focusList) {
+      const board = state.boards.find((entry) => entry.id === item.boardId);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'bl-work-item';
+      const label = document.createElement('span');
+      label.className = 'bl-work-item-label';
+      label.textContent = `${board?.title || item.boardId}${
+        item.nodeId ? ` · ${item.nodeId}` : ''
+      }${item.note ? ` — ${item.note}` : ''}`;
+      const tag = document.createElement('span');
+      tag.className = 'bl-work-tag focus';
+      tag.textContent = 'foco';
+      button.append(label, tag);
+      button.addEventListener('click', async () => {
+        try {
+          if (state.board?.id !== item.boardId) await loadBoard(item.boardId);
+          if (item.nodeId) selectAndReveal(item.nodeId);
+        } catch (error) {
+          setStatus(`Error: ${error.message}`, 'error');
+        }
+      });
+      elements.workFocus.appendChild(button);
+    }
+  }
+
+  elements.workBoards.innerHTML = '';
+  const boards = state.work.boards || [];
+  if (boards.length) {
+    const heading = document.createElement('div');
+    heading.className = 'bl-muted';
+    heading.textContent = 'Tableros';
+    elements.workBoards.appendChild(heading);
+    for (const board of boards) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `bl-work-item${state.board?.id === board.id ? ' current' : ''}`;
+      const label = document.createElement('span');
+      label.className = 'bl-work-item-label';
+      label.textContent = `${
+        board.kind === 'added' ? '+ ' : board.kind === 'removed' ? '− ' : ''
+      }${board.title || board.id}`;
+      label.title = board.id;
+      const meta = document.createElement('span');
+      meta.className = 'bl-work-item-meta';
+      meta.textContent = `+${board.counts.added} ~${board.counts.modified} -${board.counts.removed}`;
+      const tag = document.createElement('span');
+      tag.className = `bl-work-tag ${
+        board.kind === 'added' ? 'added' : board.kind === 'removed' ? 'removed' : 'modified'
+      }`;
+      tag.textContent =
+        board.kind === 'added' ? 'nuevo' : board.kind === 'removed' ? 'eliminado' : 'cambio';
+      button.append(label, meta, tag);
+      button.addEventListener('click', async () => {
+        try {
+          if (state.board?.id !== board.id) await loadBoard(board.id);
+        } catch (error) {
+          setStatus(`Error: ${error.message}`, 'error');
+        }
+      });
+      elements.workBoards.appendChild(button);
+    }
+  } else {
+    const note = document.createElement('div');
+    note.className = 'bl-muted';
+    note.textContent = 'Sin cambios todavía. Edita o agrega tableros/capas.';
+    elements.workBoards.appendChild(note);
+  }
+
+  elements.workNodes.innerHTML = '';
+  const diff = state.workDiff;
+  if (diff) {
+    const counts = diff.counts || {};
+    const heading = document.createElement('div');
+    heading.className = 'bl-muted';
+    heading.textContent = `Capas en este tablero: +${counts.added || 0} ~${
+      counts.modified || 0
+    } -${counts.removed || 0}${
+      diff.metaChanges?.length ? ` · ${diff.metaChanges.join(', ')}` : ''
+    }`;
+    elements.workNodes.appendChild(heading);
+    for (const node of (diff.nodes || []).slice(0, 120)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'bl-work-item';
+      button.title = node.id;
+      const label = document.createElement('span');
+      label.className = 'bl-work-item-label';
+      label.textContent = node.name || node.id;
+      const meta = document.createElement('span');
+      meta.className = 'bl-work-item-meta';
+      meta.textContent = workNodeKindText(node) || node.type;
+      const tag = document.createElement('span');
+      tag.className = `bl-work-tag ${node.change}`;
+      tag.textContent =
+        node.change === 'added' ? 'nuevo' : node.change === 'removed' ? 'eliminado' : 'mod';
+      button.append(label, meta, tag);
+      button.addEventListener('click', () => {
+        if (node.change === 'removed') void openWorkCompare();
+        else selectAndReveal(node.id);
+      });
+      elements.workNodes.appendChild(button);
+    }
+    if ((diff.nodes || []).length > 120) {
+      const note = document.createElement('div');
+      note.className = 'bl-muted';
+      note.textContent = `… ${diff.nodes.length - 120} capa(s) más`;
+      elements.workNodes.appendChild(note);
+    }
+  }
+  if (elements.workHighlightBtn) {
+    elements.workHighlightBtn.textContent = state.workMarks ? 'Ocultar marcas' : 'Mostrar marcas';
+  }
+}
+
+function createPreviewElement(node) {
+  const isComponent = node.type === 'component';
+  const effective = isComponent ? resolveComponentForRender(node) : node;
+  if (isComponent && !effective) {
+    const el = document.createElement('div');
+    el.className = 'bl-node component';
+    Object.assign(el.style, nodeStyle(node));
+    el.textContent = `[${node.component}]`;
+    return el;
+  }
+  const renderNode = effective || node;
+  const tag = renderNode.type === 'image' ? 'img' : 'div';
+  const el = document.createElement(tag);
+  el.className = `bl-node ${isComponent ? 'component' : renderNode.type}`;
+  Object.assign(el.style, nodeStyle(renderNode));
+  if (renderNode.type === 'image') {
+    el.src = renderNode.src || '';
+    el.alt = renderNode.alt || '';
+    el.style.objectFit = renderNode.fit || 'contain';
+  } else if (renderNode.type === 'icon') {
+    const name = String(renderNode.name || '');
+    const code =
+      state.iconGlyphs[name] ??
+      state.iconGlyphs[name.replace(/_/g, '-')] ??
+      state.iconGlyphs[name.replace(/-/g, '_')];
+    el.textContent = code ? String.fromCodePoint(code) : name;
+    el.style.fontSize = `${Math.min(renderNode.w || 24, renderNode.h || 24)}px`;
+  } else if (renderNode.type === 'text') {
+    el.textContent = renderNode.text || '';
+  }
+  for (const child of renderNode.children || []) {
+    el.appendChild(createPreviewElement(child));
+  }
+  return el;
+}
+
+function renderPreviewPane(container, board, mode, diff, showMarks) {
+  if (!container) return;
+  container.innerHTML = '';
+  if (!board) {
+    const note = document.createElement('div');
+    note.className = 'bl-preview-empty';
+    note.textContent = 'Sin versión base (tablero nuevo).';
+    container.appendChild(note);
+    return;
+  }
+  const available = Math.max(200, (container.clientWidth || 600) - 30);
+  const scale = Math.min(1, available / Math.max(1, board.size.w));
+  const wrap = document.createElement('div');
+  wrap.className = 'bl-preview-scale';
+  wrap.style.width = `${board.size.w * scale}px`;
+  wrap.style.height = `${board.size.h * scale}px`;
+  const canvas = document.createElement('div');
+  canvas.className = 'bl-preview-board';
+  canvas.style.width = `${board.size.w}px`;
+  canvas.style.height = `${board.size.h}px`;
+  canvas.style.zoom = String(scale);
+  applyThemeTo(canvas);
+  const rootFill = board.root?.style?.fill;
+  canvas.style.background = rootFill
+    ? `var(--color-${rootFill}, #fff)`
+    : 'var(--color-background, #fff)';
+  canvas.style.color = 'var(--color-text, #111)';
+  for (const child of board.root?.children || []) {
+    canvas.appendChild(createPreviewElement(child));
+  }
+  if (showMarks && diff) {
+    for (const node of diff.nodes || []) {
+      if (node.id === 'root') continue;
+      if (mode === 'base') {
+        if (node.change === 'added') continue;
+        addWorkMark(
+          canvas,
+          node.baseRect || node.rect,
+          node.change === 'removed' ? 'removed' : 'modified',
+          node.change === 'removed' ? 'eliminado' : 'modificado'
+        );
+      } else {
+        if (node.change === 'removed') {
+          addWorkMark(canvas, node.rect, 'removed', 'eliminado');
+        } else {
+          addWorkMark(
+            canvas,
+            node.rect,
+            node.change === 'added' ? 'added' : 'modified',
+            node.change === 'added' ? 'nuevo' : 'modificado'
+          );
+          if (
+            node.change === 'modified' &&
+            node.baseRect &&
+            (node.kinds.includes('moved') || node.kinds.includes('resized'))
+          ) {
+            addWorkMark(canvas, node.baseRect, 'previous', 'antes');
+          }
+        }
+      }
+    }
+  }
+  wrap.appendChild(canvas);
+  container.appendChild(wrap);
+}
+
+function renderCompareDiff(diff) {
+  const foot = elements.workCompareDiff;
+  if (!foot) return;
+  foot.innerHTML = '';
+  if (!diff) {
+    foot.textContent = 'Sin cambios en este tablero respecto a la base.';
+    return;
+  }
+  const counts = diff.counts || {};
+  const summary = document.createElement('div');
+  summary.textContent = `+${counts.added || 0} nuevos · ~${counts.modified || 0} modificados · -${
+    counts.removed || 0
+  } eliminados${
+    diff.metaChanges?.length ? ` · tablero: ${diff.metaChanges.join(', ')}` : ''
+  }${
+    diff.interactions?.changed
+      ? ` · interacciones +${diff.interactions.added} -${diff.interactions.removed}`
+      : ''
+  }`;
+  foot.appendChild(summary);
+  for (const node of (diff.nodes || []).slice(0, 120)) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'bl-work-item';
+    const label = document.createElement('span');
+    label.className = 'bl-work-item-label';
+    label.textContent = `${node.name || node.id}`;
+    const meta = document.createElement('span');
+    meta.className = 'bl-work-item-meta';
+    meta.textContent = workNodeKindText(node) || node.type;
+    const tag = document.createElement('span');
+    tag.className = `bl-work-tag ${node.change}`;
+    tag.textContent =
+      node.change === 'added' ? 'nuevo' : node.change === 'removed' ? 'eliminado' : 'mod';
+    row.append(label, meta, tag);
+    row.addEventListener('click', () => {
+      if (node.change === 'removed') return;
+      closeWorkCompare();
+      selectAndReveal(node.id);
+    });
+    foot.appendChild(row);
+  }
+}
+
+function renderWorkCompare() {
+  const showMarks = Boolean(elements.workCompareMarks?.checked);
+  renderPreviewPane(
+    elements.workBasePreview,
+    state.compareBase,
+    'base',
+    state.compareDiff,
+    showMarks
+  );
+  renderPreviewPane(
+    elements.workCurrentPreview,
+    state.compareCurrent,
+    'current',
+    state.compareDiff,
+    showMarks
+  );
+  renderCompareDiff(state.compareDiff);
+}
+
+async function openWorkCompare() {
+  if (!state.projectId || !state.board) return;
+  try {
+    if (state.dirty && !state.saving && !state.conflict) await saveNow();
+    const boardId = state.board.id;
+    const [diffPayload, basePayload] = await Promise.all([
+      api(
+        `/api/projects/${encodeURIComponent(state.projectId)}/work/diff?board=${encodeURIComponent(
+          boardId
+        )}`
+      ),
+      api(
+        `/api/projects/${encodeURIComponent(state.projectId)}/work/base/${encodeURIComponent(
+          boardId
+        )}`
+      ),
+    ]);
+    state.workDiff = diffPayload.data.diff || null;
+    state.workFocus = diffPayload.data.focus || [];
+    state.compareBase = basePayload.data.board || null;
+    state.compareCurrent = clone(state.board);
+    state.compareDiff = diffPayload.data.diff || null;
+    elements.workCompareBoard.textContent = `· ${state.board.title || boardId} (${boardId})`;
+    elements.workCompareMarks.checked = true;
+    elements.workCompareModal.hidden = false;
+    state.workCompareOpen = true;
+    renderWorkCompare();
+    renderWork();
+    renderBoard();
+    renderLayers();
+  } catch (error) {
+    setStatus(`Error: ${error.message}`, 'error');
+  }
+}
+
+function closeWorkCompare() {
+  if (!elements.workCompareModal) return;
+  elements.workCompareModal.hidden = true;
+  state.workCompareOpen = false;
+}
+
+async function refreshWork(options = {}) {
+  if (!state.projectId || state.workBusy) return;
+  state.workBusy = true;
+  try {
+    const payload = await api(`/api/projects/${encodeURIComponent(state.projectId)}/work`);
+    const status = payload.data;
+    state.work = status;
+    if (!status.active) {
+      state.workDiff = null;
+      state.workFocus = [];
+      closeWorkCompare();
+      renderControls();
+      renderWork();
+      renderWorkMarks();
+      renderLayers();
+      return;
+    }
+    const remoteRev = state.board ? status.boardRevs?.[state.board.id] : undefined;
+    if (
+      state.board &&
+      remoteRev !== undefined &&
+      Number(remoteRev) !== state.currentRev &&
+      !state.dirty &&
+      !state.saving &&
+      !state.drag &&
+      !state.editingTextId &&
+      !state.conflict
+    ) {
+      await loadBoard(state.board.id, { skipWorkRefresh: true });
+    }
+    if (state.board) {
+      const diffPayload = await api(
+        `/api/projects/${encodeURIComponent(state.projectId)}/work/diff?board=${encodeURIComponent(
+          state.board.id
+        )}`
+      );
+      if (state.board && diffPayload.data.board === state.board.id) {
+        state.workDiff = diffPayload.data.diff || null;
+        state.workFocus = diffPayload.data.focus || [];
+      }
+    } else {
+      state.workDiff = null;
+      state.workFocus = [];
+    }
+    renderControls();
+    renderWork();
+    renderWorkMarks();
+    renderLayers();
+    if (state.workCompareOpen) {
+      state.compareCurrent = clone(state.board);
+      state.compareDiff = state.workDiff;
+      const basePayload = await api(
+        `/api/projects/${encodeURIComponent(state.projectId)}/work/base/${encodeURIComponent(
+          state.board.id
+        )}`
+      );
+      state.compareBase = basePayload.data.board || null;
+      renderWorkCompare();
+    }
+  } catch (error) {
+    if (options.report) setStatus(`Error: ${error.message}`, 'error');
+  } finally {
+    state.workBusy = false;
+  }
+}
+
 async function loadProjects() {
   const payload = await api('/api/projects');
   state.projects = payload.data || [];
@@ -1661,6 +2246,11 @@ async function loadProject(projectId) {
     api(`/api/projects/${encodeURIComponent(projectId)}/components`),
   ]);
   state.projectId = projectId;
+  state.work = null;
+  state.workDiff = null;
+  state.workFocus = [];
+  state.workMode = true;
+  closeWorkCompare();
   localStorage.setItem('boardlab.project', projectId);
   state.workspace = detail.data.workspace;
   state.boards = detail.data.boards || [];
@@ -1686,7 +2276,7 @@ async function loadProject(projectId) {
   await loadBoard(target);
 }
 
-async function loadBoard(boardId) {
+async function loadBoard(boardId, options = {}) {
   if (!state.projectId) return;
   const payload = await api(
     `/api/projects/${encodeURIComponent(state.projectId)}/boards/${encodeURIComponent(boardId)}`
@@ -1711,6 +2301,7 @@ async function loadBoard(boardId) {
   setStatus(`Cargado · rev ${state.currentRev}`);
   elements.canvasWrap.scrollTop = 0;
   elements.canvasWrap.scrollLeft = 0;
+  if (!options.skipWorkRefresh) await refreshWork();
 }
 
 async function refreshBoardList() {
@@ -1764,6 +2355,7 @@ async function reloadAfterConflict() {
     state.historyIndex = 0;
     render();
     setStatus(`Recargado · rev ${state.currentRev}`, 'saved');
+    await refreshWork();
   } catch (error) {
     setStatus(`Error: ${error.message}`, 'error');
   }
@@ -1805,6 +2397,30 @@ function bindEvents() {
   elements.addComponent.addEventListener('click', () => addComponent());
   elements.save.addEventListener('click', () => {
     void saveNow();
+  });
+  elements.workToggle.addEventListener('click', () => {
+    if (!state.work?.active) return;
+    state.workMode = !state.workMode;
+    renderControls();
+    renderWork();
+    renderWorkMarks();
+    renderLayers();
+  });
+  elements.workRefresh.addEventListener('click', () => {
+    void refreshWork({ report: true });
+  });
+  elements.workCompareBtn.addEventListener('click', () => {
+    void openWorkCompare();
+  });
+  elements.workHighlightBtn.addEventListener('click', () => {
+    state.workMarks = !state.workMarks;
+    renderWork();
+    renderWorkMarks();
+  });
+  elements.workCompareClose.addEventListener('click', closeWorkCompare);
+  elements.workCompareMarks.addEventListener('change', renderWorkCompare);
+  elements.workCompareModal.addEventListener('click', (event) => {
+    if (event.target === elements.workCompareModal) closeWorkCompare();
   });
   elements.conflictReload.addEventListener('click', () => {
     void reloadAfterConflict();
@@ -1872,6 +2488,11 @@ function bindEvents() {
       return;
     }
     if (event.key === 'Escape') {
+      if (state.workCompareOpen) {
+        event.preventDefault();
+        closeWorkCompare();
+        return;
+      }
       if (state.editingTextId) return;
       selectNode(null);
       return;
@@ -1930,3 +2551,7 @@ async function start() {
 }
 
 start();
+setInterval(() => {
+  if (document.hidden || !state.projectId || state.workBusy) return;
+  void refreshWork();
+}, 4000);

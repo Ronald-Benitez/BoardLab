@@ -30,6 +30,7 @@ const parseCrop = (value) => {
 const { migrateWorkspace } = require('../src/migrate');
 const { auditWorkspace, fixOccluded } = require('../src/audit');
 const { startServer } = require('../src/server');
+const workModule = require('../src/work');
 
 const parseGlobal = (argv) => {
   const rest = [];
@@ -148,6 +149,7 @@ Comandos:
   parity <id>               Compara prototipo y app (reporte + diff PNG)
   migrate                   Anida capas y convierte iconos en los tableros
   audit [boardId]           Detecta nodos extra: ocultos, fuera de tablero, etc.
+  work start|status|diff|focus|stop  Sesion en desarrollo y diff actual vs base
   serve                     Levanta el gateway
   version                   Versión
 
@@ -550,6 +552,115 @@ const cmdAudit = (args, global) => {
   });
 };
 
+const printWorkStatus = (status) => {
+  if (!status.active) {
+    print('Sin sesión en desarrollo activa.');
+    return;
+  }
+  print(`${status.title} · ${status.id}`);
+  if (status.note) print(`  nota: ${status.note}`);
+  const s = status.summary;
+  print(
+    `  cambios: ${s.boards} tablero(s) (+${s.boardsAdded} nuevos, -${s.boardsRemoved}) · ${s.nodes} nodo(s) (+${s.nodesAdded}, ~${s.nodesModified}, -${s.nodesRemoved})`
+  );
+  if (status.focus?.length) {
+    print('  foco:');
+    for (const item of status.focus) {
+      print(`    ${item.boardId}${item.nodeId ? `/${item.nodeId}` : ''}${item.note ? ` — ${item.note}` : ''}`);
+    }
+  }
+  if (status.boards?.length) {
+    print('  tableros con cambios:');
+    for (const board of status.boards) {
+      const c = board.counts;
+      print(
+        `    ${board.id} · ${board.kind} · +${c.added} ~${c.modified} -${c.removed} nodes`
+      );
+    }
+  } else {
+    print('  sin cambios en tableros todavía.');
+  }
+};
+
+const printBoardDiff = (diff) => {
+  const c = diff.counts;
+  print(`${diff.id} · ${diff.title} · ${diff.kind}`);
+  if (diff.metaChanges?.length) print(`  tablero: ${diff.metaChanges.join(', ')}`);
+  print(`  nodos: +${c.added} ~${c.modified} -${c.removed}`);
+  for (const node of diff.nodes.slice(0, 80)) {
+    const kinds = node.kinds.filter((kind) => kind !== node.change).join(',');
+    print(
+      `    [${node.change}${kinds ? `:${kinds}` : ''}] ${node.id} · ${node.name} (${node.type})`
+    );
+  }
+  if (diff.nodes.length > 80) print(`    … ${diff.nodes.length - 80} más`);
+};
+
+const cmdWork = (args, global) => {
+  const subcommand = args[0] || 'status';
+  const rest = args.slice(1);
+  const entry = requireProject(global);
+  if (subcommand === 'start') {
+    const { options } = parse(rest, { values: ['title', 'note'], booleans: ['force'] });
+    const status = workModule.startWork(entry, {
+      title: options.title,
+      note: options.note,
+      force: Boolean(options.force),
+    });
+    emit(global.json, status, () => {
+      print(`Sesión en desarrollo iniciada: ${status.id}`);
+      print(`  base: ${status.snapshotted} tablero(s)`);
+      printWorkStatus(status);
+    });
+    return;
+  }
+  if (subcommand === 'status') {
+    parse(rest, {});
+    const status = workModule.workStatus(entry);
+    emit(global.json, status, () => printWorkStatus(status));
+    return;
+  }
+  if (subcommand === 'diff') {
+    const { positional } = parse(rest, {});
+    const boardId = positional[0] || null;
+    const result = workModule.workDiff(entry, boardId);
+    emit(global.json, result, () => {
+      if (!result.active) return print('Sin sesión en desarrollo activa.');
+      if (boardId) {
+        if (!result.diff) return print(`${boardId}: sin cambios respecto a la base.`);
+        printBoardDiff(result.diff);
+        return;
+      }
+      if (!result.diffs.length) return print('Sin cambios respecto a la base.');
+      for (const diff of result.diffs) printBoardDiff(diff);
+    });
+    return;
+  }
+  if (subcommand === 'focus') {
+    const { options, positional } = parse(rest, { values: ['note'], booleans: ['clear'] });
+    const status = workModule.focusWork(entry, {
+      clear: Boolean(options.clear),
+      boardId: positional[0],
+      nodeId: positional[1],
+      note: options.note,
+    });
+    emit(global.json, status, () => {
+      if (options.clear) print('Foco de trabajo limpio.');
+      else print(`Foco: ${positional[0]}${positional[1] ? `/${positional[1]}` : ''}`);
+    });
+    return;
+  }
+  if (subcommand === 'stop') {
+    parse(rest, {});
+    const result = workModule.stopWork(entry);
+    emit(global.json, result, () => {
+      print(result.stopped ? `Sesión en desarrollo detenida (${result.id}).` : 'No había sesión activa.');
+    });
+    return;
+  }
+  throw new BoardLabError('USAGE', `Subcomando de work desconocido: ${subcommand}`);
+};
+
 const cmdServe = async (args, global) => {
   const { options } = parse(args, { values: ['port', 'host'] });
   const config = loadConfig();
@@ -675,6 +786,9 @@ const main = async (argv = process.argv.slice(2)) => {
         break;
       case 'audit':
         cmdAudit(global.rest, global);
+        break;
+      case 'work':
+        cmdWork(global.rest, global);
         break;
       case 'serve':
         await cmdServe(global.rest, global);

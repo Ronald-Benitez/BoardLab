@@ -61,6 +61,8 @@ boardlab boards get home
 boardlab boards set home board.json
 boardlab themes list
 boardlab export home --theme dark --out home.html
+boardlab work start --title "Propuesta"
+boardlab work status | diff [boardId] | focus <board> [node] | stop
 boardlab serve [--port 8788] [--project id]
 ```
 
@@ -68,8 +70,8 @@ boardlab serve [--port 8788] [--project id]
 - `serve` es el único comando de larga duración.
 - El proyecto se resuelve por `--project`, manifiesto cercano al cwd o único
   registrado.
-- `import-penpot`, `inventory` y `screenshot` se incorporan en fases
-  posteriores.
+- `work` mantiene el estado en `.devtools/local/boardlab/work/` y expone
+  `/api/projects/:id/work` para revisar propuestas sin tocar Git.
 
 ## Concurrencia
 
@@ -94,7 +96,8 @@ boardlab serve [--port 8788] [--project id]
 
 - Códigos estables actuales: `VALIDATION_ERROR`, `BOARD_NOT_FOUND`,
   `THEME_NOT_FOUND`, `WORKSPACE_NOT_FOUND`, `REV_CONFLICT`,
-  `PROJECT_REQUIRED`, `PROJECT_NOT_FOUND`, `BAD_REQUEST`.
+  `PROJECT_REQUIRED`, `PROJECT_NOT_FOUND`, `BAD_REQUEST`, `WORK_ACTIVE`,
+  `WORK_NOT_ACTIVE`, `NODE_NOT_FOUND`.
 - La CLI muestra el mismo código y el detalle.
 - No se devuelve un stack al cliente.
 

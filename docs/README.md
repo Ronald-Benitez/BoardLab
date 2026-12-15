@@ -45,6 +45,8 @@ duplicar reglas ni crear archivos gigantes.
   `.penpot`, mapeo, spike y fallback.
 - [`architecture/parity.md`](architecture/parity.md): capturas, diff visual,
   umbrales y reportes.
+- [`architecture/work.md`](architecture/work.md): modo en desarrollo, snapshot
+  base, diff actual vs propuesto, foco y comparación en el editor.
 - [`design/overview.md`](design/overview.md): contrato visual de la UI del
   editor; reglas en [`design/AGENTS.md`](design/AGENTS.md).
 - [`design/parity-checklist.md`](design/parity-checklist.md): criterios de

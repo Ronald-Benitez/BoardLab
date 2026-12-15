@@ -53,7 +53,9 @@ de Penpot.
   links. Presentación con historial del navegador, overlays con foco atrapado,
   cierre por fondo/Escape y tema.
 - Canvas: scroll corregido, CSS `zoom` y MaterialIcons embebidos.
-- Verificación: 9 pruebas, `docs:audit` y validación del workspace en verde.
+- Extensión: modo en desarrollo (`boardlab work`) con snapshot base local,
+  foco, diff actual vs propuesto, marcas en el editor y comparación lado a lado.
+- Verificación: 10 pruebas, `docs:audit` y validación del workspace en verde.
 
 ## Resultado Fase 1
 

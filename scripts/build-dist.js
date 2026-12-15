@@ -53,6 +53,9 @@ boardlab boards get <boardId>
 boardlab boards set <boardId> board.json
 boardlab themes list
 boardlab export <boardId> --theme dark --out board.html
+boardlab work start --title "Propuesta"   # snapshot base local
+boardlab work focus <boardId> [nodeId]    # marcar foco de revision
+boardlab work status | diff [boardId] | stop
 boardlab serve --port 8788
 \`\`\`
 
@@ -66,6 +69,8 @@ Escucha en \`127.0.0.1:8788\` por defecto. Sin Docker.
 - \`GET /api/projects/:id/boards\`
 - \`GET|PUT /api/projects/:id/boards/:boardId\` (PUT con \`rev\`; conflicto 409)
 - \`GET /api/projects/:id/export/:boardId?theme=dark\`
+- \`GET /api/projects/:id/work\` · \`POST /work/start|stop|focus\`
+- \`GET /api/projects/:id/work/diff?board=\` · \`GET /work/base/:boardId\`
 
 ## Reglas
 

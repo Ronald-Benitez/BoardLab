@@ -22,6 +22,7 @@
         <button id="add-rect" class="bl-btn secondary" type="button" title="Añadir rectángulo (R)">+ Rect</button>
         <button id="add-component" class="bl-btn secondary" type="button" title="Añadir componente">+ Componente</button>
         <button id="save" class="bl-btn" type="button" title="Guardar ahora (Ctrl/Cmd+S)">Guardar</button>
+        <button id="work-toggle" class="bl-btn secondary" type="button" title="Modo en desarrollo" hidden>En desarrollo</button>
         <a id="present-link" class="bl-btn" href="#" target="_blank" rel="noreferrer" title="Abrir el prototipo navegable en una pestaña nueva">Presentar</a>
         <a id="export-link" class="bl-btn secondary" href="#" target="_blank" rel="noreferrer">Exportar</a>
         <span id="status" class="bl-status" role="status">Cargando…</span>
@@ -34,6 +35,23 @@
           <h2>Capas</h2>
           <span id="layers-count" class="bl-muted"></span>
         </div>
+        <section id="work-panel" class="bl-work-panel" aria-label="Cambios en desarrollo" hidden>
+          <div class="bl-work-top">
+            <div>
+              <div id="work-title" class="bl-work-title"></div>
+              <div id="work-note" class="bl-muted"></div>
+            </div>
+            <button id="work-refresh" class="bl-icon-btn" type="button" title="Actualizar cambios" aria-label="Actualizar cambios">↻</button>
+          </div>
+          <div id="work-summary" class="bl-work-summary"></div>
+          <div id="work-focus" class="bl-work-list"></div>
+          <div id="work-boards" class="bl-work-list"></div>
+          <div id="work-nodes" class="bl-work-list"></div>
+          <div class="bl-work-actions">
+            <button id="work-compare-btn" class="bl-btn secondary small" type="button" title="Comparar versión base y propuesta">Actual vs propuesto</button>
+            <button id="work-highlight-btn" class="bl-btn secondary small" type="button">Ocultar marcas</button>
+          </div>
+        </section>
         <div id="layers" class="bl-layers"></div>
       </aside>
 
@@ -43,6 +61,7 @@
           <div id="stage" class="bl-stage" hidden>
             <div id="board" class="bl-board"></div>
             <div id="guides" class="bl-guides" aria-hidden="true"></div>
+            <div id="work-marks" class="bl-work-marks" aria-hidden="true"></div>
             <div id="marquee" class="bl-marquee" hidden></div>
             <div id="selection" class="bl-selection" hidden>
               <div class="bl-handle nw" data-handle="nw"></div>
@@ -78,6 +97,31 @@
         <div id="inspector" class="bl-inspector"></div>
       </aside>
     </main>
+  </div>
+  <div id="work-compare-modal" class="bl-compare-modal" role="dialog" aria-modal="true" aria-label="Comparar actual vs propuesto" hidden>
+    <div class="bl-compare-dialog">
+      <header class="bl-compare-head">
+        <div>
+          <strong>Actual vs propuesto</strong>
+          <span id="work-compare-board" class="bl-muted"></span>
+        </div>
+        <div class="bl-compare-controls">
+          <label class="bl-check"><input id="work-compare-marks" type="checkbox" checked> Resaltar cambios</label>
+          <button id="work-compare-close" class="bl-btn secondary small" type="button">Cerrar</button>
+        </div>
+      </header>
+      <div class="bl-compare-body">
+        <section class="bl-compare-pane">
+          <h3>Actual (base)</h3>
+          <div id="work-base-preview" class="bl-compare-preview"></div>
+        </section>
+        <section class="bl-compare-pane">
+          <h3>Propuesto (actual)</h3>
+          <div id="work-current-preview" class="bl-compare-preview"></div>
+        </section>
+      </div>
+      <footer id="work-compare-diff" class="bl-compare-foot"></footer>
+    </div>
   </div>
   <script type="module" src="/editor/app.js"></script>
 </body>

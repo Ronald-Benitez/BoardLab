@@ -179,6 +179,8 @@ Con `boardlab serve` abre `http://127.0.0.1:8788` en el navegador:
 - Undo/redo con `Ctrl/Cmd+Z` y `Ctrl/Cmd+Shift+Z`.
 - Autosave con debounce de 700 ms y `rev`; conflicto `409` muestra aviso y recarga.
 - Selector de tema `light`/`dark`, botón **Exportar** y **Presentar** (prototipo navegable con interacciones, historial del navegador, overlays y temas).
+- **En desarrollo**: panel de trabajo con snapshot base, foco, tableros/capas
+  cambiadas, marcas en el canvas y modal **Actual vs propuesto** lado a lado.
 
 ### Proyectos
 
@@ -211,6 +213,26 @@ boardlab parity home --serial <serial> --theme dark
 
 `boards set` acepta un archivo o `-` para leer JSON por stdin. El guardado sube
 `rev` automáticamente y hace copia `.bak` antes de sobrescribir.
+
+### Modo en desarrollo (cambios propuestos)
+
+Útil cuando un agente va a agregar o modificar vistas y hay que revisar qué
+cambió sin buscar entre muchos tableros y capas:
+
+```bash
+boardlab work start --title "Propuesta de inicio" --note "Agregar banner"
+boardlab work focus 12-inicio n43 --note "Nuevo banner"
+# ... el agente edita tableros ...
+boardlab work status
+boardlab work diff 12-inicio
+boardlab work stop
+```
+
+El editor muestra el botón **En desarrollo**, un panel con foco, tableros y
+capas cambiadas, marcas de `nuevo`/`modificado`/`eliminado`/`antes` en el canvas
+y el modal **Actual vs propuesto**. La base se guarda en
+`.devtools/local/boardlab/work/` (fuera de Git) y no requiere Penpot. Detalle en
+[`docs/architecture/work.md`](docs/architecture/work.md).
 
 ### Componentes
 
@@ -302,6 +324,12 @@ Escucha en `127.0.0.1:8788` por defecto (configurable con `--port`/`--host`).
 | `PUT` | `/api/projects/:id/boards/:boardId` | Guarda con `rev`; `409` si choca |
 | `DELETE` | `/api/projects/:id/boards/:boardId` | Borra un tablero |
 | `GET` | `/api/projects/:id/export/:boardId?theme=` | HTML con temas |
+| `GET` | `/api/projects/:id/work` | Estado del modo en desarrollo |
+| `POST` | `/api/projects/:id/work/start` | Inicia sesión con snapshot base |
+| `POST` | `/api/projects/:id/work/stop` | Detiene y limpia la sesión |
+| `POST`/`DELETE` | `/api/projects/:id/work/focus` | Foco de revisión o limpieza |
+| `GET` | `/api/projects/:id/work/diff?board=` | Diff actual vs base |
+| `GET` | `/api/projects/:id/work/base/:boardId` | Tablero base congelado |
 
 Respuestas: `{ "ok": true, "data": ... }` o
 `{ "ok": false, "error": { "code", "message", "detail" } }`.
@@ -354,6 +382,7 @@ están en [`docs/architecture/migration.md`](docs/architecture/migration.md).
 - [Editor](docs/architecture/editor.md)
 - [Componentes y tokens](docs/architecture/components.md)
 - [Interacciones y export](docs/architecture/runtime.md)
+- [Modo en desarrollo y diff propuesto](docs/architecture/work.md)
 - [API y CLI para agentes](docs/architecture/agent-api.md)
 - [Migración desde Penpot](docs/architecture/migration.md)
 - [Paridad visual](docs/architecture/parity.md)

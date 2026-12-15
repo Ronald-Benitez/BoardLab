@@ -7,6 +7,7 @@ const path = require('node:path');
 const { BoardLabError } = require('./util');
 const workspaceModule = require('./workspace');
 const { exportBoard } = require('./export');
+const workModule = require('./work');
 const PACKAGE = require('../package.json');
 
 const WEB_DIR = path.join(__dirname, '..', 'editor');
@@ -29,6 +30,9 @@ const STATUS_BY_CODE = {
   BOARDS_NOT_FOUND: 404,
   VALIDATION_ERROR: 422,
   REV_CONFLICT: 409,
+  WORK_ACTIVE: 409,
+  WORK_NOT_ACTIVE: 409,
+  NODE_NOT_FOUND: 404,
   BAD_REQUEST: 400,
   NOT_FOUND: 404,
 };
@@ -252,6 +256,46 @@ const startServer = ({ projects = [], config = {}, logger = console } = {}) => {
             const deleted = workspaceModule.deleteBoard(entry, boardId);
             return sendJson(res, 200, { ok: true, data: deleted });
           }
+        }
+
+        if (rest === '/work' && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, data: workModule.workStatus(entry) });
+        }
+
+        if (rest === '/work/start' && req.method === 'POST') {
+          const body = await readBody(req);
+          const started = workModule.startWork(entry, body);
+          return sendJson(res, 201, { ok: true, data: started });
+        }
+
+        if (rest === '/work/stop' && req.method === 'POST') {
+          return sendJson(res, 200, { ok: true, data: workModule.stopWork(entry) });
+        }
+
+        if (rest === '/work/focus') {
+          if (req.method === 'POST') {
+            const body = await readBody(req);
+            const focused = workModule.focusWork(entry, body);
+            return sendJson(res, 200, { ok: true, data: focused });
+          }
+          if (req.method === 'DELETE') {
+            return sendJson(res, 200, { ok: true, data: workModule.focusWork(entry, { clear: true }) });
+          }
+        }
+
+        if (rest === '/work/diff' && req.method === 'GET') {
+          const boardId = url.searchParams.get('board') || null;
+          return sendJson(res, 200, { ok: true, data: workModule.workDiff(entry, boardId) });
+        }
+
+        const workDiffMatch = rest.match(/^\/work\/diff\/([^/]+)$/);
+        if (workDiffMatch && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, data: workModule.workDiff(entry, workDiffMatch[1]) });
+        }
+
+        const workBaseMatch = rest.match(/^\/work\/base\/([^/]+)$/);
+        if (workBaseMatch && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, data: workModule.baseBoard(entry, workBaseMatch[1]) });
         }
 
         const exportMatch = rest.match(/^\/export\/([^/]+)$/);

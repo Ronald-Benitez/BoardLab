@@ -16,6 +16,7 @@ const png = require('../src/png');
 const { compareImages } = require('../src/parity');
 const { migrateBoardData } = require('../src/migrate');
 const { auditBoard, removeNodes } = require('../src/audit');
+const work = require('../src/work');
 
 const makeProject = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'boardlab-test-'));
@@ -243,6 +244,84 @@ test('boardlab: componentes con props y overrides se validan y exportan', () => 
       ),
     (error) => error.code === 'VALIDATION_ERROR'
   );
+  fs.rmSync(info.root, { recursive: true, force: true });
+});
+
+test('boardlab: modo en desarrollo guarda base, foco, diff y API', async () => {
+  const { info } = makeProject();
+  const started = work.startWork(info, { title: 'Cambio de prueba', note: 'Validar propuesta' });
+  assert.equal(started.active, true);
+  assert.equal(started.summary.boards, 0);
+  assert.equal(started.baseBoards, 1);
+  let focused = work.focusWork(info, { boardId: 'home', nodeId: 'title', note: 'ajustar' });
+  assert.equal(focused.focus.length, 1);
+
+  const current = workspace.getBoard(info, 'home').board;
+  workspace.saveBoard(
+    info,
+    {
+      ...current,
+      title: 'Inicio editado',
+      root: {
+        ...current.root,
+        children: [
+          { ...current.root.children[0], x: 30, text: 'Hola mundo' },
+          { id: 'new1', type: 'rect', x: 10, y: 10, w: 50, h: 50, style: { fill: 'primary' } },
+        ],
+      },
+    },
+    current.rev
+  );
+  workspace.createBoard(info, { id: 'nuevo', title: 'Nuevo', page: 'main' });
+
+  const status = work.workStatus(info);
+  assert.equal(status.summary.boards, 2);
+  assert.equal(status.summary.boardsAdded, 1);
+  const homeSummary = status.boards.find((board) => board.id === 'home');
+  assert.equal(homeSummary.kind, 'modified');
+  assert.equal(homeSummary.counts.added, 1);
+  assert.equal(homeSummary.counts.modified, 1);
+  const homeDiff = work.workDiff(info, 'home').diff;
+  const changedTitle = homeDiff.nodes.find((node) => node.id === 'title');
+  assert.ok(changedTitle.kinds.includes('moved'));
+  assert.ok(changedTitle.kinds.includes('text'));
+  assert.ok(homeDiff.nodes.some((node) => node.id === 'new1' && node.change === 'added'));
+  const base = work.baseBoard(info, 'home');
+  assert.equal(base.board.root.children[0].text, 'Hola');
+  assert.equal(base.board.title, 'Inicio');
+
+  const { server } = startServer({
+    projects: [info],
+    config: { port: 0, host: '127.0.0.1' },
+    logger: { log() {} },
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let response = await fetch(`${baseUrl}/api/projects/demo/work`);
+    const workPayload = await response.json();
+    assert.equal(workPayload.data.active, true);
+    assert.equal(workPayload.data.summary.boards, 2);
+    response = await fetch(`${baseUrl}/api/projects/demo/work/diff?board=home`);
+    const diffPayload = await response.json();
+    assert.equal(diffPayload.data.diff.id, 'home');
+    response = await fetch(`${baseUrl}/api/projects/demo/work/base/home`);
+    const basePayload = await response.json();
+    assert.equal(basePayload.data.board.title, 'Inicio');
+    response = await fetch(`${baseUrl}/api/projects/demo/work/focus`, {
+      method: 'DELETE',
+    });
+    assert.equal((await response.json()).data.focus.length, 0);
+    response = await fetch(`${baseUrl}/api/projects/demo/work/stop`, { method: 'POST' });
+    assert.equal((await response.json()).data.stopped, true);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+  assert.equal(work.workStatus(info).active, false);
   fs.rmSync(info.root, { recursive: true, force: true });
 });
 
